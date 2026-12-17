@@ -45,3 +45,7 @@ next-env.d.ts
 playwright-report/
 test-results/
 artifacts/
+/output/uiux-audit/
+/output/uiux-remediation/
+/output/*/screenshots/
+/output/*/evidence/

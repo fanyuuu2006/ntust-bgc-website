@@ -19,6 +19,10 @@ npm run dev
 接著開啟 <http://localhost:3000>。若資料庫設定完整，也可以用
 <http://localhost:3000/api/health> 檢查 application 與 database 狀態。
 
+日常開發使用 `.env.local` 指定的 Supabase DEV。Docker 用於本機隔離資料庫、Storage 整合及 Migration 重播，詳見 [Supabase 工作流程](supabase/README.md)。
+
+Pull Request 的 GitHub Actions 使用 Node.js 24，與 Vercel 設定一致。工作流程執行程式檢查、OpenAPI 與隔離 Migration 重播，並以 runner 上的本機 Supabase 建置正式版本。需要真實寄信或共享 DEV 的整合測試，由有權限的維護者另外執行。
+
 如果 `.env.local` 已經存在，不要用 `Copy-Item` 覆寫。請分別開啟 `.env.example` 與
 `.env.local`，只補上缺少的「變數名稱」，並向維護者索取目前工作真正需要的值。
 
@@ -82,6 +86,12 @@ npm run lint
 npx tsc --noEmit
 git diff --check
 ```
+
+### 測試與開發產物
+
+- Playwright 使用 `test-results/` 與 `playwright-report/`。大型 Trace 和失敗截圖只在有診斷價值時保留。以獨立 `PLAYWRIGHT_BASE_URL` 指向隔離測試站。
+- 持續更新既有 `output/uiux-remediation/`。保存代表性的前後畫面、失敗與安全證據、已驗證的發行報告和重現方式。Git 排除大量截圖及產生的證據。重要歷史產物集中封存。
+- 優先重用固定的隔離服務及暫存目錄。測試完畢可停止屬於該測試環境的服務並保留資料卷。清理快取前核對實際路徑與執行中的程序。
 
 ## Admin 架構
 
