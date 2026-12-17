@@ -59,7 +59,21 @@ jobs:
           local_status="$(npx --no-install supabase@2.117.0 status -o json)"
           local_origin="$(jq -er '.API_URL' <<< "$local_status")"
           test "$local_origin" = "$SUPABASE_URL" || test "$local_origin" = "http://localhost:54321"
-          SUPABASE_SECRET_KEY="$(jq -er '.SECRET_KEY // .SERVICE_ROLE_KEY' <<< "$local_status")"
+          # The auth-disabled local stack omits API keys from CLI status output.
+          gateway=supabase_kong_ntust-bgc
+          test "$(docker inspect --format '{{index .Config.Labels "com.supabase.cli.project"}}' "$gateway")" = ntust-bgc
+          gateway_config="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$gateway" | sed -n 's/^KONG_DECLARATIVE_CONFIG=//p')"
+          test -n "$gateway_config"
+          SUPABASE_SECRET_KEY="$(docker exec "$gateway" cat "$gateway_config" | node -e '
+            const config = require("node:fs").readFileSync(0, "utf8");
+            const keys = new Set();
+            for (const [, key, jwt] of config.matchAll(/headers\.apikey == \x27([^\x27\s]+)\x27 and \x27Bearer ([A-Za-z0-9_.-]+)\x27/g)) {
+              const payload = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
+              if (payload.role === "service_role") keys.add(key);
+            }
+            if (keys.size !== 1) throw new Error("Cannot select the isolated Supabase server key");
+            process.stdout.write(keys.values().next().value);
+          ')"
           export SUPABASE_SECRET_KEY
           npm run build
           node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 &
