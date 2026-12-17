@@ -1,4 +1,4 @@
-﻿import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import type { Event } from "@/types/database";
 
 type EventDisplayStatus = "即將開始" | "進行中" | "已結束";
@@ -14,4 +14,3 @@ export function EventStatusBadge({ event }: { event: Event }) {
     {event.cancelled_at ? <Badge tone="danger">已取消</Badge> : <Badge tone={toneByStatus[status]}>{status}</Badge>}
   </span>;
 }
-
