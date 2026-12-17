@@ -1,0 +1,26 @@
+.panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  inline-size: min(var(--popover-width, 22rem), calc(100% - 1.5rem));
+  max-block-size: calc(100dvh - 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+@supports (position-area: bottom span-left) and (position-try-fallbacks: flip-block) {
+  .panel {
+    inset: auto;
+    margin: 0.5rem 0;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --center-panel;
+    justify-self: end;
+  }
+}
+
+@position-try --center-panel {
+  position-area: none;
+  inset: 0;
+  margin: auto;
+  justify-self: auto;
+}

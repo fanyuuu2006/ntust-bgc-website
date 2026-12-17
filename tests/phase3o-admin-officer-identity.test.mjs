@@ -234,7 +234,10 @@ test("officer repository keeps filter, title-or-identity, count, sort and pagina
   assert.equal(calls.filter(([name]) => name === "or").length, 1);
   assert.match(calls.find(([name]) => name === "or")[1], /title\.ilike/);
   assert.match(calls.find(([name]) => name === "or")[1], /user_id\.in/);
-  assert.deepEqual(calls.at(-2), ["order", "created_at", { ascending: true }]);
+  assert.deepEqual(calls.slice(-3, -1), [
+    ["order", "created_at", { ascending: true }],
+    ["order", "id", { ascending: true }],
+  ]);
   assert.deepEqual(calls.at(-1), ["range", 10, 19]);
 });
 

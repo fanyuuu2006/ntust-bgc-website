@@ -82,7 +82,10 @@ test("Admin detail uses compact shared Avatar management and ordinary account ed
   const page = readFileSync("src/app/(admin)/admin/users/[id]/page.tsx", "utf8");
   const editor = readFileSync("src/components/(admin)/admin/users/UserAccountEditButton.tsx", "utf8");
   const schema = readFileSync("src/services/users/users.schema.tsx", "utf8");
-  assert.match(page, /AvatarManagement/); assert.match(page, /api\/admin\/users\/\$\{user\.id\}\/avatar/);
+  assert.match(page, /UserAvatar/);
+  assert.doesNotMatch(page, /AvatarManagement/);
+  assert.match(editor, /<Modal[\s\S]*<AvatarManagement/);
+  assert.match(editor, /api\/admin\/users\/\$\{user\.id\}\/avatar/);
   assert.doesNotMatch(editor, /頭像網址|admin-account-avatar|values?\.avatar|setAvatar/);
   assert.doesNotMatch(schema.slice(schema.indexOf("updateUserAccountSchema"), schema.indexOf("adminUserPickerSearchSchema")), /avatar/);
 });

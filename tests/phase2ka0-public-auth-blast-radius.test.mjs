@@ -268,7 +268,7 @@ test("board-game detail keeps core content but skips personalization when viewer
       "@/libs/siteConfigs": {
         siteConfigs: { name: "site", url: "https://example.test" },
       },
-      "@/libs/board-game-return": { normalizeBoardGameReturnTo: () => "/board-games" },
+      "@/libs/board-game-return": load("src/libs/board-game-return.ts"),
       "@/services/board-games/board-games.service": {
         boardGamesService: {
           getOpenBorrowingForUserAndBoardGame: async () => {

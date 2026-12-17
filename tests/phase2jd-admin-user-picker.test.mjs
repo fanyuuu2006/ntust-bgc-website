@@ -86,8 +86,8 @@ test("admin picker search discovers users beyond a preloaded first page by every
     {
       "server-only": {},
       "@/repositories/user-profiles.repository": { userProfilesRepository },
-      "@/repositories/board-game-borrowings.repository": { boardGameBorrowingsRepository: {} },
-      "@/repositories/event-attendances.repository": { eventAttendancesRepository: {} },
+      "@/services/board-games/board-games.service": { boardGamesService: {} },
+      "@/services/events/events.service": { eventsService: {} },
       "@/repositories/users.repository": { usersRepository },
       "./users.schema": schemas,
       "./users.errors": {
@@ -98,6 +98,8 @@ test("admin picker search discovers users beyond a preloaded first page by every
         officerPositionsService: {},
       },
       "@/services/memberships/memberships.service": { membershipService: {} },
+      "@/services/academic-years/current-academic-year": { getCurrentAcademicYear: async () => null },
+      "@/services/email-verification/email-verification-operations.service": { getLatestVerificationForAdmin: async () => null },
     },
   );
 

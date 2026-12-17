@@ -26,11 +26,11 @@ test("authenticated query toolbars defer the four-control desktop row and keep f
     assert.match(source, /lg:grid-cols-\[minmax\(0,1fr\)_auto_auto\]/);
     assert.match(source, /QueryFilterDisclosure/);
   }
-  assert.match(disclosure, /className="[^"]*shrink-0[^"]*whitespace-nowrap|className="[^"]*whitespace-nowrap[^"]*shrink-0/);
+  assert.match(disclosure, /className: "[^"]*shrink-0[^"]*whitespace-nowrap/);
   assert.match(memberships, /QueryFilterForm/);
 });
 
-test("Board Game expanded filters are a feature-local full-width flow item", async () => {
+test("Board Game filters share the floating disclosure and retain grouped options", async () => {
   const disclosurePath = "src/components/(public)/board-games/BoardGameFilterDisclosure.tsx";
   await access(new URL(disclosurePath, root));
 
@@ -41,9 +41,9 @@ test("Board Game expanded filters are a feature-local full-width flow item", asy
 
   assert.match(form, /BoardGameFilterDisclosure/);
   assert.doesNotMatch(form, /<details/);
-  assert.match(disclosure, /aria-expanded=\{isOpen\}/);
-  assert.match(disclosure, /col-span-full/);
-  assert.match(disclosure, /order-last/);
+  assert.match(disclosure, /<QueryFilterDisclosure/);
+  assert.match(disclosure, /grid-cols-2/);
+  assert.match(disclosure, /preserveDraft/);
   assert.doesNotMatch(disclosure, /useSearchParams|fetch\(|@\/services|@\/repositories/);
 });
 

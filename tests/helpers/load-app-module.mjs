@@ -19,6 +19,9 @@ export function load(path, mocks = {}) {
   new Function("require", "module", "exports", js)((id) => {
     if (id in mocks) return mocks[id];
     if (id === "server-only") return {};
+    if (id.endsWith(".module.css")) {
+      return { default: new Proxy({}, { get: (_, name) => String(name) }) };
+    }
     if (id.startsWith("@/") || id.startsWith(".")) {
       const base = id.startsWith("@/") ? resolve(root, "src", id.slice(2)) : resolve(dirname(filename), id);
       for (const ext of [".ts", ".tsx"]) {

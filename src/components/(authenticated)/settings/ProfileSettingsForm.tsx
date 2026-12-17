@@ -121,7 +121,7 @@ export function ProfileSettingsForm({ profile }: { profile: UserProfile }) {
         聯絡與學籍資料
       </h3>
 
-      <form
+      <form method="post"
         onSubmit={handleSubmit}
         noValidate
         aria-busy={isLoading || undefined}

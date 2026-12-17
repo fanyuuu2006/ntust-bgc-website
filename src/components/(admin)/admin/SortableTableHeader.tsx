@@ -40,12 +40,13 @@ export function SortableTableHeader({
   return (
     <th
       scope="col"
-      aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : "none"}
+      aria-sort={active ? (direction === "asc" ? "ascending" : "descending") : undefined}
       className={cn("px-4 py-3 text-xs font-semibold", className)}
     >
       <Link
         href={href}
-        className="inline-flex items-center gap-1 whitespace-nowrap transition hover:text-(--foreground)"
+        prefetch={false}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm transition hover:text-(--foreground) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
       >
         <span>{label}</span>
         <Icon aria-hidden="true" className="size-3.5 text-(--muted)" />

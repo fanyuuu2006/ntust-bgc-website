@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
@@ -115,9 +116,9 @@ export const eventAttendancesRepository = {
 
     query = query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true });
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await readCountedRange(query, from, to);
     if (error) throwRepositoryError("取得簽到紀錄列表失敗", error);
 
     return buildPaginationResult<EventAttendanceWithEvent>(

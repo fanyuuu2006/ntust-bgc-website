@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
 import { buildPaginationResult, normalizePaginationOptions } from "@/repositories/shared/pagination";
@@ -39,8 +40,8 @@ export const purchaseSuggestionsRepository = {
     let query = supabase.from(TABLE).select(`${OWN_FIELDS},version,reviewed_at,reviewed_by_user_id`, { count: "exact" }).is("deleted_at", null);
     if (options.status !== "all") query = query.eq("status", options.status);
     if (options.search) query = query.ilike("game_name", `%${options.search.replace(/[\\%_]/g, "\\$&")}%`);
-    const { data, error, count } = await query.order("created_at", { ascending: options.status === "pending" })
-      .order("id", { ascending: options.status === "pending" }).range(from, to);
+    const { data, error, count } = await readCountedRange(query.order("created_at", { ascending: options.status === "pending" })
+      .order("id", { ascending: options.status === "pending" }), from, to);
     if (error) throwRepositoryError("讀取管理端推薦失敗", error);
     return buildPaginationResult<AdminPurchaseSuggestionRecord>(data ?? [], count, page, pageSize);
   },

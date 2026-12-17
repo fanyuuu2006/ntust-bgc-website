@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
@@ -35,6 +36,8 @@ export type FindManyEventsOptions = PaginationQuery &
   OrderOptions<"start_time" | "end_time" | "created_at" | "name"> & {
     search?: string;
     publicationStatus?: "draft" | "published";
+    excludeCancelled?: boolean;
+    calendarRange?: { from: string; to: string };
     status?: "upcoming" | "ongoing" | "ended";
     /** 只取開始時間在此之後的活動，例如「即將舉行」列表 */
     startsAfter?: string;
@@ -47,22 +50,23 @@ export type PublicEvent = Pick<Event, "id" | "name" | "description" | "descripti
 const PUBLIC_EVENTS_PAGE_SIZE = 500;
 const PUBLIC_EVENTS_MAX_PAGES = 20;
 
-async function findPublishedEventsInRange(from: string, to: string): Promise<PublicEvent[]> {
-  const events: PublicEvent[] = [];
+async function findCalendarRange(from: string, to: string, visibility: "public" | "admin") {
+  const events: (PublicEvent & Pick<Event, "publication_status">)[] = [];
   const seenIds = new Set<string>();
   for (let page = 0; page < PUBLIC_EVENTS_MAX_PAGES; page += 1) {
     const fromRow = page * PUBLIC_EVENTS_PAGE_SIZE;
     const toRow = fromRow + PUBLIC_EVENTS_PAGE_SIZE - 1;
-    const { data, error } = await supabase
+    let query = supabase
       .from("events")
-      .select("id,name,description,description_format,rich_description,start_time,end_time,cancelled_at,calendar_color")
-      .eq("publication_status", "published")
+      .select("id,name,description,description_format,rich_description,start_time,end_time,cancelled_at,calendar_color,publication_status");
+    if (visibility === "public") query = query.eq("publication_status", "published");
+    const { data, error } = await query
       .lt("start_time", to)
       .gt("end_time", from)
       .order("start_time", { ascending: true })
       .order("id", { ascending: true })
       .range(fromRow, toRow);
-    if (error) throwRepositoryError("公開活動查詢失敗", error);
+    if (error) throwRepositoryError("行事曆活動查詢失敗", error);
     for (const event of data ?? []) {
       if (!seenIds.has(event.id)) {
         seenIds.add(event.id);
@@ -71,7 +75,7 @@ async function findPublishedEventsInRange(from: string, to: string): Promise<Pub
     }
     if (!data || data.length < PUBLIC_EVENTS_PAGE_SIZE) return events;
   }
-  throw new Error("公開活動資料超過單次查詢可安全處理的上限");
+  throw new Error("行事曆活動資料超過單次查詢可安全處理的上限");
 }
 
 export const eventsRepository = {
@@ -86,8 +90,9 @@ export const eventsRepository = {
     return data;
   },
   findPublishedInRange: async (from: string, to: string): Promise<PublicEvent[]> => {
-    return findPublishedEventsInRange(from, to);
+    return findCalendarRange(from, to, "public");
   },
+  findCalendarRange,
   findUpcomingPublished: async (limit = 3): Promise<PublicEvent[]> => {
     const { data, error } = await supabase
       .from("events")
@@ -118,6 +123,10 @@ export const eventsRepository = {
     if (options.publicationStatus) {
       query = query.eq("publication_status", options.publicationStatus);
     }
+    if (options.excludeCancelled) query = query.is("cancelled_at", null);
+    if (options.calendarRange) {
+      query = query.lt("start_time", options.calendarRange.to).gt("end_time", options.calendarRange.from);
+    }
 
     if (options.startsAfter) {
       query = query.gte("start_time", options.startsAfter);
@@ -136,9 +145,9 @@ export const eventsRepository = {
 
     query = query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true });
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await readCountedRange(query, from, to);
     if (error) throwRepositoryError("取得活動列表失敗", error);
 
     return buildPaginationResult<Event>(data ?? [], count, page, pageSize);

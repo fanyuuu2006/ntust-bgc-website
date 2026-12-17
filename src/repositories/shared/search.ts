@@ -22,3 +22,13 @@ export function buildNumericSearch(fields: string[], keyword: string): string {
 
   return fields.map((field) => `${field}.eq.${keyword}`).join(",");
 }
+
+export class SearchResultLimitExceededError extends Error {
+  constructor() {
+    super("符合這個關鍵字的資料太多，請縮小搜尋範圍後再匯出。");
+  }
+}
+
+export function assertCompleteSearch(count: number | null, returnedRows: number) {
+  if (count === null || count > returnedRows) throw new SearchResultLimitExceededError();
+}

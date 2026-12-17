@@ -19,7 +19,7 @@ export function ProfileReviewCollection({ basePath, reviews, query, own, renderA
   const appliedQuery = reviewAppliedQuery(query);
   const hasCriteria = hasReviewCriteria(query);
   const resetHref = reviewQueryHref(basePath, { reviewSort: query.sort === "newest" ? undefined : query.sort });
-  const returnQuery = buildQueryString(appliedQuery);
+  const returnQuery = buildQueryString({ ...appliedQuery, reviewPage: query.page > 1 ? query.page : undefined });
   const returnTo = `${basePath}${returnQuery ? `?${returnQuery}` : ""}`;
 
   return (

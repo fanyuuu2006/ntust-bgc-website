@@ -36,7 +36,8 @@ test("confirmation uses the canonical Button while preserving scanner-safe POST"
   assert.match(form, /variant="primary"/);
   assert.match(form, /isLoading=\{isPending\}/);
   assert.match(form, /if \(isPending\)/);
-  assert.match(form, /name="token"/);
+  assert.doesNotMatch(form, /name="token"/);
+  assert.match(page, /cookies\(\)/);
 });
 
 test("pending actions keep canonical resend and danger logout responsibilities", async () => {

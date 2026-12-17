@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 import type { BoardGameWithCategoryAndLocation } from "@/services/board-games/board-games.types";
 
 import { supabase } from "@/libs/supabase/server";
@@ -8,6 +9,7 @@ import {
   normalizePaginationOptions,
 } from "@/repositories/shared/pagination";
 import {
+  assertCompleteSearch,
   buildIlikeSearch,
   buildNumericSearch,
 } from "@/repositories/shared/search";
@@ -95,24 +97,28 @@ async function findMany<T extends BoardGame>(options: FindManyBoardGamesOptions,
 
   query = query
     .order(orderBy, { ascending: orderDirection === "asc" })
-    .range(from, to);
+    .order("id", { ascending: true });
 
-  const { data, error, count } = await query;
+  const { data, error, count } = await readCountedRange(query, from, to);
   if (error) throwRepositoryError("取得桌遊列表失敗", error);
 
   return buildPaginationResult<T>((data ?? []) as unknown as T[], count, page, pageSize);
 }
 
 export const boardGamesRepository = {
-  findIdsBySearch: async (search: string): Promise<string[]> => {
+  findIdsBySearch: async (search: string, requireComplete = false): Promise<string[]> => {
     const keyword = search.trim();
     if (!keyword) return [];
     const conditions = [
       buildIlikeSearch(["name", "description"], keyword),
       buildNumericSearch(["inventory_number"], keyword),
     ].filter(Boolean);
-    const { data, error } = await supabase.from("board_games").select("id").or(conditions.join(","));
+    const { data, count, error } = await supabase
+      .from("board_games")
+      .select("id", requireComplete ? { count: "exact" } : undefined)
+      .or(conditions.join(","));
     if (error) throwRepositoryError("搜尋桌遊 ID 失敗", error);
+    if (requireComplete) assertCompleteSearch(count, data?.length ?? 0);
     return (data ?? []).map((item) => item.id);
   },
   findMany: (options: FindManyBoardGamesOptions = {}) => findMany<BoardGame>(options, "*"),

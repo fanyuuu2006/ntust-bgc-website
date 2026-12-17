@@ -1,4 +1,5 @@
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminMobileSort } from "@/components/(admin)/admin/AdminMobileSort";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { PreservedQueryFields } from "@/components/query/PreservedQueryFields";
 import { QueryFilterDisclosure } from "@/components/query/QueryFilterDisclosure";
@@ -10,11 +11,14 @@ import type { AcademicYear, MembershipStatus } from "@/types/database";
 import { buildQueryString } from "@/utils/url";
 
 const BASE_PATH = "/admin/memberships";
+const SORT_LABELS = { joined_at: "加入時間", created_at: "建立時間", status: "狀態" };
 
 type Props = {
   academicYears: AcademicYear[];
   query: {
     search?: string;
+    user_id?: string;
+    userListReturnTo?: string;
     academic_year_id?: string;
     status?: MembershipStatus;
     orderBy?: "joined_at" | "created_at" | "status";
@@ -25,6 +29,8 @@ type Props = {
 
 export function MemberFilterBar({ academicYears, query }: Props) {
   const clearSearchQuery = buildQueryString({
+    user_id: query.user_id,
+    userListReturnTo: query.userListReturnTo,
     academic_year_id: query.academic_year_id,
     status: query.status,
     orderBy: query.orderBy,
@@ -41,8 +47,8 @@ export function MemberFilterBar({ academicYears, query }: Props) {
   });
 
   return (
-    <AdminToolbar className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
-      <form id="admin-membership-search-form" method="GET" action={BASE_PATH} aria-label="搜尋社員資格" className="col-span-2 min-w-0 lg:col-span-1">
+    <AdminToolbar className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+      <form id="admin-membership-search-form" method="GET" action={BASE_PATH} aria-label="搜尋社員資格" className={`${adminSearchRowClassName} col-span-full lg:col-span-1`}>
         <PreservedQueryFields query={query} ownedKeys={["search"]} />
         <ClearableSearchInput
           initialValue={query.search}
@@ -52,8 +58,8 @@ export function MemberFilterBar({ academicYears, query }: Props) {
           aria-label="搜尋使用者"
           className="w-full"
         />
+        <Button type="submit" variant="primary" className="px-3">搜尋</Button>
       </form>
-      <Button type="submit" form="admin-membership-search-form" variant="primary" className="w-full lg:w-auto">搜尋</Button>
       <QueryFilterDisclosure label={activeFilterCount ? `篩選 (${activeFilterCount})` : "篩選"} panelClassName="lg:min-w-72">
         <QueryFilterForm
           method="GET"
@@ -73,6 +79,7 @@ export function MemberFilterBar({ academicYears, query }: Props) {
           </FilterSelect>
         </QueryFilterForm>
       </QueryFilterDisclosure>
+      <AdminMobileSort action={BASE_PATH} query={query} fields={SORT_LABELS} className="col-start-2" />
     </AdminToolbar>
   );
 }

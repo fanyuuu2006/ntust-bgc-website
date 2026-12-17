@@ -97,7 +97,7 @@ export function RegisterKeyGenerateForm({ academicYears, defaultAcademicYearId }
           <button type="button" aria-pressed={view === "results"} disabled={!generatedKeys.length} className={cn("min-h-10 flex-1 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)", view === "results" ? "border-(--border-default) bg-(--surface-default) font-semibold text-(--text-primary)" : "border-transparent font-medium text-(--text-secondary) hover:bg-(--surface-default) hover:text-(--text-primary)", "disabled:cursor-not-allowed disabled:opacity-50")} onClick={() => setView("results")}>上一批結果</button>
         </div>
         {view === "generate" ? (
-          <form onSubmit={submit} className="space-y-4">
+          <form method="post" onSubmit={submit} className="space-y-4">
             <Field label="學年度" htmlFor="register-key-year" required>
               <Select id="register-key-year" required value={academicYearId} onChange={(event) => setAcademicYearId(event.target.value)} disabled={busy}>
                 <option value="">請選擇學年度</option>

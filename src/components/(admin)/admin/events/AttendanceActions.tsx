@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { useHydrated } from "@/hooks/useHydrated";
 import { apiClient } from "@/libs/api/client";
 import { useToast } from "@/contexts/ToastContext";
 import type { AdminUserPickerItem } from "@/services/users/users.types";
@@ -20,6 +21,7 @@ import type { AttendanceRecord } from "./AttendanceRecords";
 export function AttendanceActions({ eventId }: { eventId: string }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const isHydrated = useHydrated();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function AttendanceActions({ eventId }: { eventId: string }) {
 
   return (
     <>
-      <Button type="button" onClick={openCreateDialog}>
+      <Button type="button" disabled={!isHydrated} aria-busy={!isHydrated || undefined} onClick={openCreateDialog}>
         新增簽到
       </Button>
 

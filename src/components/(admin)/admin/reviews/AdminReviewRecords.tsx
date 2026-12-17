@@ -70,8 +70,8 @@ export function AdminReviewRecords({
 
   return (
     <>
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[1080px] table-fixed">
+      <AdminListSection scrollLabel="評價與評論資料表捲動區" className="hidden lg:block">
+        <Table aria-label="評價與評論" className="min-w-[1080px] table-fixed">
           <TableHeader>
             <TableRow>
               <TableHead className="w-52">作者</TableHead>

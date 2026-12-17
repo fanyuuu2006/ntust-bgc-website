@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { load } from "./helpers/load-app-module.mjs";
 
 const readSource = (path) =>
   readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -29,6 +30,7 @@ async function loadCommonJsModule(path) {
           },
         };
       }
+      if (specifier === "@/utils/url") return load("src/utils/url.tsx");
       throw new Error(`Unexpected import: ${specifier}`);
     },
   );

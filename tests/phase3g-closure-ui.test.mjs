@@ -59,22 +59,33 @@ test("blocking response leaves modal open and does not navigate or claim success
   assert.doesNotMatch(ui.host.textContent, /帳號已註銷/); assert.equal(ui.timer, undefined);
 });
 for (const closed of [false, true]) test(`Admin account/profile/history composition: closed=${closed}`, async () => {
-  let verificationReads = 0;
-  const user = { id: "user", name: closed ? "已註銷使用者" : "會員", email: "closed-random@account.invalid", closed_at: closed ? "2026-09-14" : null, email_verified_at: null, created_at: "2026-09-01", updated_at: "2026-09-14", profile: null, memberships: [], officer_positions: [] };
+  const { detailId, detailRecord, detailViewer } = await import("./helpers/admin-user-detail.mjs");
+  const user = detailRecord({ email: "closed-random@account.invalid", closed_at: closed ? "2026-09-14" : null, activity: { borrowings: 4, openBorrowings: 0 }, attendances: { data: [], total: 6, totalPages: 2, page: 1, pageSize: 3 } });
   const Page = load("src/app/(admin)/admin/users/[id]/page.tsx", {
     "@/libs/observability/server-render": { withServerErrorReference: fn => fn },
-    "@/services/users/users.service": { usersService: { getUserForAdmin: async () => user, getActivityCountsForAdmin: async () => ({ borrowings: 4, openBorrowings: 0, attendances: 6 }) } },
-    "@/services/email-verification/email-verification-operations.service": { getLatestVerificationForAdmin: async () => { verificationReads++; return null; } },
+    "@/services/users/users.service": { usersService: { getUserForAdmin: async () => user } },
+    "@/libs/auth": detailViewer,
     "next/link": { default: ({ children, ...props }) => React.createElement("a", props, children) },
     "next/navigation": { useRouter: () => ({ refresh() {} }), notFound() { throw new Error("not found"); } },
   }).default;
-  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: "user" }), searchParams: Promise.resolve({ returnTo: "/admin/users?page=3" }) }));
-  for (const label of ["帳號資料", "個人資料", "社員紀錄", "幹部紀錄", "借用與活動紀錄", "4 筆", "6 筆"]) assert.ok(html.includes(label), label);
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ id: detailId }), searchParams: Promise.resolve({ returnTo: "/admin/users?page=3" }) }));
+  for (const label of ["帳號資料", "個人資料", "社員資格", "幹部身分", "活動簽到", "4 筆"]) assert.ok(html.includes(label), label);
+  const detail = document.createElement("div");
+  detail.innerHTML = html;
+  const activity = detail.querySelector('[aria-labelledby="user-activity-title"]');
+  const club = detail.querySelector('[aria-labelledby="user-membership-title"]');
+  const attendance = detail.querySelector('[aria-labelledby="user-attendance-title"]');
+  assert.ok(club);
+  assert.equal(Boolean(club.querySelector("dl")), !closed);
+  assert.equal(club.contains(activity), false);
+  const fields = new Map([...activity.querySelectorAll("dt")].map(label => [label.textContent, label.nextElementSibling.textContent]));
+  assert.equal(fields.get("未完成借用"), "0 筆");
+  assert.match(attendance.textContent, /6 筆/);
   assert.ok(html.includes("/admin/users?page=3"));
   if (closed) {
     assert.doesNotMatch(html, /closed-random|編輯個人資料|編輯帳號資料|最近驗證信/);
-    assert.match(html, /已註銷使用者/); assert.equal(verificationReads, 0);
-  } else { assert.match(html, /編輯個人資料/); assert.match(html, /編輯帳號資料/); assert.equal(verificationReads, 1); }
+    assert.match(html, /已註銷使用者/);
+  } else { assert.match(html, /編輯個人資料/); assert.match(html, /編輯帳號資料/); assert.match(html, /尚無驗證信紀錄/); }
 });
 
 test("Admin account modal edits only the display name and has no URL mutation field", async t => {
@@ -95,7 +106,8 @@ test("Admin account modal edits only the display name and has no URL mutation fi
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   });
   await click("編輯帳號資料");
-  assert.equal(host.querySelectorAll("input").length, 1);
+  assert.equal(host.querySelector('form [type="file"]'), null);
+  assert.equal(host.querySelectorAll('form input').length, 1);
   assert.equal(host.querySelector("#admin-account-avatar"), null);
   await fill("#admin-account-name", "新名稱");
   await click("儲存");

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Input } from "@/components/ui/Input";
 import { FormFeedback } from "@/components/FormFeedback";
+import { AvatarManagement } from "@/components/avatars/AvatarManagement";
+import { useHydrated } from "@/hooks/useHydrated";
 import { apiClient } from "@/libs/api/client";
 import { useToast } from "@/contexts/ToastContext";
 import { updateUserAccountSchema } from "@/services/users/users.schema";
@@ -15,6 +17,7 @@ import type { User } from "@/types/database";
 /** 僅管理帳號外觀欄位；Email、驗證與生命週期不屬於此表單的寫入範圍。 */
 export function UserAccountEditButton({ user }: { user: Pick<User, "id" | "name" | "avatar" | "closed_at"> }) {
   const router = useRouter();
+  const isHydrated = useHydrated();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(user.name);
@@ -41,9 +44,12 @@ export function UserAccountEditButton({ user }: { user: Pick<User, "id" | "name"
   }
 
   return <>
-    <Button type="button" variant="outline" onClick={() => { setName(user.name); setFields({}); setError(null); setOpen(true); }}>編輯帳號資料</Button>
+    <Button type="button" variant="outline" aria-haspopup="dialog" disabled={!isHydrated} onClick={() => { setName(user.name); setFields({}); setError(null); setOpen(true); }}>編輯帳號資料</Button>
     <Modal open={open} closeDisabled={busy} onClose={() => { if (!busy) setOpen(false); }} title="編輯帳號資料">
-      <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
+      {open ? <div className="mb-4 border-b border-(--border-muted) pb-4">
+        <AvatarManagement user={user} endpoint={`/api/admin/users/${user.id}/avatar`} admin />
+      </div> : null}
+      <form method="post" onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <Field label="顯示名稱" htmlFor="admin-account-name" required error={fields.name}>
           <Input id="admin-account-name" autoFocus value={name} onChange={(event) => setName(event.target.value)} required maxLength={50} disabled={busy} aria-invalid={!!fields.name} />
         </Field>

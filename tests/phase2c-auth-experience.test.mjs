@@ -29,12 +29,14 @@ test("auth forms expose primary submits, busy states, and password-manager seman
   for (const source of [login, register]) {
     assert.match(source, /aria-busy=\{isLoading \|\| undefined\}/);
     assert.match(source, /type="submit"[\s\S]*?variant="primary"/);
-    assert.match(source, /autoComplete: "email"/);
+    assert.match(source, /method="post"/);
     assert.match(source, /inputMode: "email"/);
   }
 
   assert.match(login, /autoComplete: "current-password"/);
+  assert.match(login, /autoComplete: "username"/);
   assert.match(register, /autoComplete: "new-password"/);
+  assert.match(register, /autoComplete: "email"/);
   assert.match(login, /registerHref/);
   assert.match(register, /loginHref/);
 });

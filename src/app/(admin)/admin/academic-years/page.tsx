@@ -1,7 +1,7 @@
 import { withServerErrorReference } from "@/libs/observability/server-render";
 import { AcademicYearActions } from "@/components/(admin)/admin/academic-years/AcademicYearActions";
 import { AcademicYearRecords } from "@/components/(admin)/admin/academic-years/AcademicYearRecords";
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { HeadingSection } from "@/components/(admin)/admin/HeadingSection";
 import { AdminBreadcrumbs } from "@/components/(admin)/admin/AdminBreadcrumbs";
@@ -48,7 +48,7 @@ async function AcademicYearsPage({
         <form>
           <input type="hidden" name="page" value="1" />
           <input type="hidden" name="pageSize" value={pageSize} />
-          <AdminToolbar className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <AdminToolbar className={adminSearchRowClassName}>
             <ClearableSearchInput
               initialValue={search}
               clearHref={clearSearchHref}

@@ -81,10 +81,11 @@ test("membership records are complete, URL-driven, and paginated without a clien
 });
 
 test("membership current and activation surfaces stay canonical while records remain independent", async () => {
-  const [current, activation, statusBadge] = await Promise.all([
+  const [current, activation, statusBadge, page] = await Promise.all([
     readSource("src/components/(authenticated)/memberships/CurrentMembershipCard.tsx"),
     readSource("src/components/(authenticated)/memberships/MembershipActivationForm.tsx"),
     readSource("src/components/MembershipStatusBadge.tsx"),
+    readSource("src/app/(authenticated)/memberships/page.tsx"),
   ]);
 
   assert.match(current, /BadgeCheck/);
@@ -92,6 +93,8 @@ test("membership current and activation surfaces stay canonical while records re
   assert.match(current, /MEMBERSHIP_TYPE_LABEL/);
   assert.match(activation, /"use client"/);
   assert.match(activation, /KeyRound/);
-  assert.match(activation, /surface="elevated"/);
+  assert.match(activation, /rejoining \? "重新入社" : "完成入社"/);
+  assert.match(page, /<CurrentMembershipCard membership=\{currentYearMembership\}>\{activationForm\}/);
+  assert.match(page, /<Card surface="elevated"/);
   assert.match(statusBadge, /MEMBERSHIP_STATUS_LABEL/);
 });

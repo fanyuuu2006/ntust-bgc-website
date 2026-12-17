@@ -91,13 +91,19 @@ export function Modal({
       const activeElement = document.activeElement;
       previouslyFocusedElement.current =
         activeElement instanceof HTMLElement ? activeElement : null;
+      const popover = activeElement?.closest("[popover]");
+      if (popover) {
+        const opener = Array.from(document.querySelectorAll<HTMLButtonElement>("button[popovertarget]"))
+          .find((button) => button.popoverTargetElement === popover);
+        if (opener) previouslyFocusedElement.current = opener;
+      }
     }
 
     synchronizeDialog(dialog, open);
 
     if (!open && previouslyFocusedElement.current?.isConnected) {
       const trigger = previouslyFocusedElement.current;
-      requestAnimationFrame(() => trigger.focus());
+      requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
       previouslyFocusedElement.current = null;
     }
   }, [open]);
@@ -135,12 +141,12 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       className={cn(
-        "m-auto w-[calc(100%-1rem)] overflow-visible rounded-2xl border border-(--border-default) bg-(--surface-elevated) p-0 text-(--text-primary) shadow-(--shadow-card) backdrop:bg-(--overlay-backdrop) sm:w-full",
+        "m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] flex-col overflow-hidden rounded-2xl border border-(--border-default) bg-(--surface-elevated) p-0 text-(--text-primary) shadow-(--shadow-card) backdrop:bg-(--overlay-backdrop) open:flex sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)]",
         sizeClassNames[size],
         className,
       )}
     >
-      <div className="flex min-w-0 items-start justify-between gap-4 border-b border-(--border-default) px-5 py-4">
+      <div className="flex min-w-0 shrink-0 items-start justify-between gap-2 border-b border-(--border-default) px-4 py-2.5 sm:px-5">
         <div className="min-w-0">
           <h2 id={titleId} className="wrap-anywhere text-lg font-bold">
             {title}
@@ -153,12 +159,12 @@ export function Modal({
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
           {headerActions}
-          <Button variant="ghost" size="sm" iconOnly onClick={onClose} disabled={closeDisabled} aria-label={closeLabel} className="shrink-0">
+          <Button variant="ghost" size="sm" iconOnly onClick={onClose} disabled={closeDisabled} aria-label={closeLabel} className="size-11 shrink-0">
             <X aria-hidden="true" className="size-4" />
           </Button>
         </div>
       </div>
-      <div className={cn("min-w-0 max-w-full max-h-[75dvh] overflow-y-auto p-5", contentClassName)}>
+      <div className={cn("min-h-0 min-w-0 max-w-full overflow-y-auto overscroll-contain p-4 sm:p-5", contentClassName)}>
         {children}
       </div>
     </dialog>

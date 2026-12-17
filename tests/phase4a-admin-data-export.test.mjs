@@ -100,19 +100,20 @@ test("six domain exports use explicit columns, bounded reads and omit forbidden 
   }
   assert.match(source, /ADMIN_EXPORT_ROW_LIMIT/);
   assert.match(source, /key !== "page" && key !== "pageSize"/);
-  assert.match(source, /maxPageSize: ADMIN_EXPORT_ROW_LIMIT/g);
+  assert.match(source, /readExportRows/);
   assert.doesNotMatch(source, /password_hash|token_hash|register_key|SUPABASE_SECRET|session/i);
   assert.doesNotMatch(source, /館藏/);
 });
 
-test("row cap matches the reviewed PostgREST max_rows ceiling", async () => {
+test("row and file budgets are independent of the PostgREST page ceiling", async () => {
   const config = await readSource("supabase/config.toml");
-  assert.equal(exporter.ADMIN_EXPORT_ROW_LIMIT, 1000);
+  assert.equal(exporter.ADMIN_EXPORT_ROW_LIMIT, 5000);
+  assert.ok(exporter.ADMIN_EXPORT_BYTE_LIMIT <= 4_000_000);
   assert.match(config, /^max_rows = 1000$/m);
-  assert.match(new exporter.ExportRowLimitExceededError(1001).message, /匯出上限/);
+  assert.match(new exporter.ExportRowLimitExceededError(5001).message, /匯出上限/);
 });
 
-test("exact count distinguishes 1000 complete rows from an upstream-truncated result over the cap", async () => {
+test("bounded reads export all rows and fail on a changing or incomplete result", async () => {
   const makeRows = (count) => Array.from({ length: count }, (_, index) => ({
     id: `user-${index}`,
     name: `QA ${index}`,
@@ -122,16 +123,22 @@ test("exact count distinguishes 1000 complete rows from an upstream-truncated re
     created_at: "2026-09-01T00:00:00.000Z",
     profile: null,
   }));
-  const loadService = (total) => load("src/services/admin-exports/admin-exports.service.ts", {
+  const loadService = (total, changing = false) => load("src/services/admin-exports/admin-exports.service.ts", {
     "@/libs/export/export": {
-      ADMIN_EXPORT_ROW_LIMIT: 1000,
+      ADMIN_EXPORT_ROW_LIMIT: 5000,
+      ExportChangedError: class extends Error { constructor() { super("changed"); } },
       ExportRowLimitExceededError: class ExportRowLimitExceededError extends Error {
         constructor(value) { super(`over:${value}`); }
       },
     },
     "@/libs/export/types": {},
     "@/services/users/users.service": {
-      usersService: { listForAdmin: async () => ({ data: makeRows(1000), total, page: 1, pageSize: 1000, totalPages: Math.ceil(total / 1000) }) },
+      usersService: { listForAdmin: async ({ page, pageSize, ...options }) => {
+        assert.equal(pageSize, 100);
+        assert.equal(options.search, "QA");
+        const from = (page - 1) * pageSize;
+        return { data: makeRows(total).slice(from, from + pageSize), total: changing && page > 1 ? total - 1 : total };
+      } },
     },
     "@/services/memberships/memberships.service": { membershipService: {} },
     "@/services/officer-positions/officer-positions.service": { officerPositionsService: {} },
@@ -139,22 +146,23 @@ test("exact count distinguishes 1000 complete rows from an upstream-truncated re
     "@/services/events/events.service": { eventsService: {} },
   }).adminExportsService;
 
-  const exactlyAtCap = await loadService(1000).createDocument("users", {});
-  assert.equal(exactlyAtCap.rows.length, 1000);
-  await assert.rejects(
-    loadService(1001).createDocument("users", {}),
-    /over:1001/,
-    "the exact count must reject even when PostgREST returns only the first 1000 rows",
-  );
+  for (const total of [0, 1, 49, 50, 51, 999, 1000, 1001, 5000]) {
+    const document = await loadService(total).createDocument("users", { search: "QA", page: "9" });
+    assert.equal(document.rows.length, total);
+    assert.deepEqual(document.rows.map(({ id }) => id), makeRows(total).map(({ id }) => id));
+  }
+  await assert.rejects(loadService(5001).createDocument("users", { search: "QA" }), /over:5001/);
+  await assert.rejects(loadService(101, true).createDocument("users", { search: "QA" }), /changed/);
 });
 
-test("export UI carries applied query but never pagination", async () => {
+test("export UI posts its own filters without receiving the list query", async () => {
   const source = await readSource("src/components/(admin)/admin/exports/AdminExportMenu.tsx");
-  assert.match(source, /key === "page" \|\| key === "pageSize"/);
-  assert.match(source, />\s*匯出\s*</);
-  assert.doesNotMatch(source, /匯出目前篩選結果/);
+  assert.match(source, /method: "POST"/);
+  assert.match(source, /new FormData\(event\.currentTarget\)/);
+  assert.match(source, />\s*匯出資料\s*</);
   assert.match(source, /CSV/);
   assert.match(source, /Excel \(\.xlsx\)/);
+  assert.doesNotMatch(source, /目前查詢的全部結果|query\?/);
   assert.match(source, /JSON/);
 });
 
@@ -196,8 +204,7 @@ test("every domain reuses normalized applied filters while overriding pagination
 
   for (const options of Object.values(calls)) {
     assert.equal(options.page, 1);
-    assert.equal(options.pageSize, 1000);
-    assert.equal(options.maxPageSize, 1000);
+    assert.equal(options.pageSize, 100);
   }
   assert.equal(calls.users.search, "王");
   assert.equal(calls.memberships.academic_year_id, uuid);

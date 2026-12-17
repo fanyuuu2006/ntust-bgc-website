@@ -39,7 +39,7 @@ export function ConfirmDialog({
       size={size}
     >
       {children ? <div className="mb-4">{children}</div> : null}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
           variant="outline"

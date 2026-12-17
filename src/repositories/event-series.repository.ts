@@ -9,7 +9,7 @@ export type CreateEventSeriesTransactionInput = {
   idempotencyKey: string;
   requestHash: string;
   series: Pick<EventSeries, "name" | "timezone" | "recurrence_rule" | "starts_at" | "ends_at" | "occurrence_count">;
-  occurrences: Array<Pick<Event, "name" | "description" | "description_format" | "rich_description" | "start_time" | "end_time" | "check_in_opens_at" | "check_in_closes_at" | "calendar_color" | "recurrence_instance_key" | "original_start_time">>;
+  occurrences: Array<Pick<Event, "name" | "description" | "description_format" | "rich_description" | "start_time" | "end_time" | "check_in_opens_at" | "check_in_closes_at" | "publication_status" | "calendar_color" | "recurrence_instance_key" | "original_start_time">>;
 };
 
 export const eventSeriesRepository = {

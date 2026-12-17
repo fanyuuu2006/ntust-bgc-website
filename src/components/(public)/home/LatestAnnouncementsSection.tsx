@@ -5,7 +5,7 @@ import { announcementsService } from "@/services/announcements/announcements.ser
 import { HomeSection } from "./HomeSection";
 
 export function LatestAnnouncementsSection() {
-  return <HomeSection id="latest-announcements" title="最新公告" description="掌握社團的最新消息。" action={{ label: "查看全部", href: "/announcements" }} className="bg-(--surface-default)"><Suspense fallback={<AnnouncementsLoading />}><LatestAnnouncementsContent /></Suspense></HomeSection>;
+  return <HomeSection id="latest-announcements" title="最新公告" action={{ label: "查看全部公告", href: "/announcements" }} className="bg-(--surface-default)"><Suspense fallback={<AnnouncementsLoading />}><LatestAnnouncementsContent /></Suspense></HomeSection>;
 }
 
 async function LatestAnnouncementsContent() {

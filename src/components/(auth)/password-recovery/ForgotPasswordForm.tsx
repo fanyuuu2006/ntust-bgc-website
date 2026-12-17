@@ -28,7 +28,7 @@ export function ForgotPasswordForm() {
 
   return <div className="space-y-5">
     {done ? <p role="status" className="text-sm">如果此 Email 對應可恢復的帳號，我們會寄出密碼重設信件。</p> :
-      <form onSubmit={submit} className="space-y-5">
+      <form method="post" onSubmit={submit} className="space-y-5">
         <FieldInput
           field={{ id: "email", label: "Email", type: "email", autoComplete: "email", required: true, disabled: pending }}
           value={email}

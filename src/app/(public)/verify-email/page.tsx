@@ -2,6 +2,8 @@ import { withServerErrorReference } from "@/libs/observability/server-render";
 import { ErrorReference } from "@/components/ErrorReference";
 import { isErrorId } from "@/libs/observability/reference";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { EMAIL_VERIFICATION_COOKIE } from "@/libs/email/verification-link";
 
 import { AuthCard } from "@/components/(auth)/AuthCard";
 import { EmailVerificationConfirmForm } from "@/components/(auth)/email-verification/EmailVerificationConfirmForm";
@@ -16,7 +18,6 @@ export const metadata: Metadata = {
 
 type VerifyEmailPageProps = {
   searchParams: Promise<{
-    token?: string | string[];
     result?: string | string[];
     errorId?: string | string[];
   }>;
@@ -26,7 +27,7 @@ async function VerifyEmailPage({
   searchParams,
 }: VerifyEmailPageProps) {
   const params = await searchParams;
-  const token = typeof params.token === "string" ? params.token : "";
+  const token = (await cookies()).get(EMAIL_VERIFICATION_COOKIE)?.value;
   const result = typeof params.result === "string" ? params.result : "";
   if (result === "error" && isErrorId(params.errorId)) {
     return <section className="container max-w-xl py-8"><AuthCard title="Email 驗證暫時無法完成" description="請稍後從原驗證信重新開啟連結，再試一次。">
@@ -69,7 +70,7 @@ async function VerifyEmailPage({
             description="為了確認這個 Email 是你本人使用的信箱，請完成最後一步驗證。"
             className="w-full max-w-md"
           >
-            <EmailVerificationConfirmForm token={token} />
+            <EmailVerificationConfirmForm />
           </AuthCard>
         </div>
       </section>

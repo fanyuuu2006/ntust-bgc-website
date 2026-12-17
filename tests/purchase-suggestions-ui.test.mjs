@@ -14,7 +14,7 @@ test("purchase suggestion mobile bulk controls separate review and danger action
     "utf8",
   );
 
-  assert.match(source, /mobilePresentation="panel"/);
+  assert.match(source, /mobileMode=\{mobileBulkMode\}/);
   assert.match(source, /mobileActions=/);
   assert.match(source, /mobileNotice=/);
   assert.match(source, /grid-cols-2/);

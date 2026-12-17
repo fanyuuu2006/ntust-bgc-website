@@ -31,10 +31,12 @@ export function OfficerRecords({
   officers,
   years,
   hasQuery = false,
+  clearHref = "/admin/officers",
 }: {
   officers: Officer[];
   years: AcademicYear[];
   hasQuery?: boolean;
+  clearHref?: string;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -122,7 +124,7 @@ export function OfficerRecords({
     return hasQuery ? (
       <QueryEmptyState
         title="找不到符合條件的幹部職位"
-        clearHref="/admin/officers"
+        clearHref={clearHref}
       />
     ) : (
       <EmptyState title="目前沒有幹部職位" description="可由上方按鈕新增幹部職位。" />
@@ -131,8 +133,8 @@ export function OfficerRecords({
 
   return (
     <>
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[680px]">
+      <AdminListSection scrollLabel="幹部職位資料表捲動區" className="hidden lg:block">
+        <Table aria-label="幹部職位" className="min-w-[680px]">
           <TableHeader>
             <TableRow>
               <TableHead>使用者</TableHead>

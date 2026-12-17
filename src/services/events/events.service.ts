@@ -67,6 +67,10 @@ export const eventsService = {
     return eventsRepository.findMany(options);
   },
 
+  getAdminCalendarEvents: async (range: { from: string; to: string }) => {
+    return eventsRepository.findCalendarRange(range.from, range.to, "admin");
+  },
+
   getUpcomingEvents: async (limit?: number) => {
     return eventsRepository.findUpcoming(limit);
   },
@@ -316,18 +320,23 @@ export const eventsService = {
     });
   },
 
-  listAttendancesForAdmin: async (eventId: string, options: Omit<FindManyEventAttendancesOptions, "event_id" | "user_id"> & { search?: string } = {}) => {
+  listAttendancesForAdmin: async (
+    eventId: string,
+    options: Omit<FindManyEventAttendancesOptions, "event_id" | "user_id"> & { search?: string; userId?: string } = {},
+    requireCompleteSearch = false,
+  ) => {
     const keyword = options.search?.trim();
     const matchedUserIds = keyword
       ? [...new Set((await Promise.all([
-          usersRepository.findIdsBySearch(keyword),
-          userProfilesRepository.findUserIdsBySearch(keyword),
+          usersRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(keyword, requireCompleteSearch),
         ])).flat())]
       : undefined;
+    const { userId, ...pagination } = options;
     const result = await eventAttendancesRepository.findMany({
-      ...options,
+      ...pagination,
       event_id: eventId,
-      ...(keyword ? { user_id: matchedUserIds } : {}),
+      user_id: userId ? [userId].filter((id) => matchedUserIds?.includes(id) ?? true) : matchedUserIds,
     });
     const userIds = result.data.map((item) => item.user_id);
     const [users, profiles] = await Promise.all([usersRepository.findManyByIds(userIds), userProfilesRepository.findManyByUserIds(userIds)]);

@@ -56,11 +56,11 @@ test("board-game collection exposes shared current-page selection on desktop and
   assert.match(page, /categories=\{category\}[\s\S]*locations=\{location\}/);
   assert.ok((table.match(/selectedIds\.has\(game\.id\)/g) ?? []).length >= 2);
   assert.match(table, /label="選取目前頁面的所有桌遊"/);
-  assert.match(table, /AdminMobileBulkModeButton[\s\S]*selectedCount=\{selectedCount\}/);
-  assert.match(table, /mobileBulkMode \? <AdminSelectionCheckbox/);
+  assert.match(table, /AdminBulkActionBar[\s\S]*selectedCount=\{selectedCount\}/);
+  assert.match(table, /<AdminCardSelectionActions\b[\s\S]*?active=\{mobileBulkMode\}[\s\S]*?checkbox=\{<AdminSelectionCheckbox/);
   assert.match(table, /selectedCount=\{selectedCount\}/);
   assert.match(bulkBar, /已選取 \{selectedCount\} 筆/);
-  assert.match(table, /mobilePresentation="panel"/);
+  assert.match(table, /mobileMode=\{mobileBulkMode\}/);
   assert.match(table, /desktopBreakpoint="xl"/);
   assert.doesNotMatch(bulkBar, /overflow-x-auto|flex-nowrap/);
   assert.match(table, /className="w-full xl:w-auto"/);

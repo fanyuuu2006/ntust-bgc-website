@@ -34,7 +34,10 @@ export function ImageSettingField({
   const file = form.pendingImages[field];
   const objectUrl = useObjectUrl(file);
   const value = form.values[field] ?? "";
-  const preview = objectUrl ?? value;
+  const defaultFavicon = variant === "favicon" && (!value || value === "/images/favicon.ico");
+  const preview = objectUrl ?? (defaultFavicon ? "/images/favicon-preview.png" : value);
+  const [failedPreview, setFailedPreview] = useState<string | null>(null);
+  const previewFailed = Boolean(preview && preview === failedPreview);
   const [error, setError] = useState<string | null>(null);
   const box = variant === "og" ? "aspect-[1.91/1] w-40 max-w-full" : variant === "hero" ? "aspect-[16/9] w-40 max-w-full" : "size-20 sm:size-24";
 
@@ -48,7 +51,7 @@ export function ImageSettingField({
   return (
     <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-2 sm:gap-4">
       <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-(--border-default) bg-(--surface-default)", box)}>
-        {preview ? <img src={preview} alt={`${label}預覽`} className={cn(variant === "logo" || variant === "favicon" ? "size-full object-contain" : "size-full object-cover")} /> : <ImageIcon aria-hidden="true" className="size-6 text-(--text-muted)" />}
+        {preview && !previewFailed ? <img key={preview} src={preview} alt={`${label}預覽`} onError={() => setFailedPreview(preview)} className={cn(variant === "logo" || variant === "favicon" ? "size-full object-contain" : "size-full object-cover")} /> : <ImageIcon aria-hidden="true" className="size-6 text-(--text-muted)" />}
       </div>
       <div className="min-w-0 space-y-2 max-[420px]:col-span-2">
         <div>
@@ -64,9 +67,10 @@ export function ImageSettingField({
             <input type="file" accept="image/jpeg,image/png,image/webp" className="absolute inset-0 cursor-pointer opacity-0" onChange={(event) => { const next = event.target.files?.[0]; event.target.value = ""; if (next) select(next); }} />
           </label>
           {file ? <Button type="button" variant="ghost" size="sm" onClick={() => form.setPendingImage(field)}>取消選取</Button> : null}
-          {value ? <Button type="button" variant="ghost" size="sm" onClick={() => { form.setPendingImage(field); form.update(field, ""); }}>恢復預設</Button> : null}
+          {value && !defaultFavicon ? <Button type="button" variant="ghost" size="sm" onClick={() => { form.setPendingImage(field); form.update(field, ""); }}>恢復預設</Button> : null}
         </div>
         {error ? <FormFeedback error={error} /> : null}
+        {previewFailed ? <p className="text-sm text-(--text-secondary)" role="status">無法預覽目前的圖片。可以選擇其他圖片或恢復預設。</p> : null}
       </div>
     </div>
   );

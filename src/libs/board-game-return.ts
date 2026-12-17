@@ -1,4 +1,5 @@
-const FALLBACK_PATH = "/board-games";
+export const BOARD_GAME_LIST_PATH = "/board-games";
+const FALLBACK_PATH = BOARD_GAME_LIST_PATH;
 const LOCAL_ORIGIN = "https://return.local";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -22,8 +23,10 @@ function isPositiveInteger(value: string | null, max = Number.MAX_SAFE_INTEGER) 
   return value !== null && Number.isInteger(parsed) && parsed > 0 && parsed <= max;
 }
 
-function hasOnlyKeys(params: URLSearchParams, allowed: ReadonlySet<string>) {
-  return [...params.keys()].every((key) => allowed.has(key));
+function hasOnlyKeys(params: URLSearchParams, allowed: ReadonlySet<string>, repeatedKeys: readonly string[] = []) {
+  return [...new Set(params.keys())].every((key) =>
+    allowed.has(key) && (repeatedKeys.includes(key) || params.getAll(key).length === 1),
+  );
 }
 
 function appendIf(params: URLSearchParams, key: string, value: string | null, valid = true) {
@@ -37,7 +40,7 @@ function canonicalPath(pathname: string, params: URLSearchParams) {
 
 function normalizeDiscovery(url: URL) {
   const allowed = new Set(["page", "pageSize", "search", "sort", "status", "category", "location"]);
-  if (!hasOnlyKeys(url.searchParams, allowed)) return null;
+  if (!hasOnlyKeys(url.searchParams, allowed, ["status", "category", "location"])) return null;
   const result = new URLSearchParams();
   appendIf(result, "page", url.searchParams.get("page"), isPositiveInteger(url.searchParams.get("page")));
   appendIf(result, "pageSize", url.searchParams.get("pageSize"), ["24", "36", "48", "60"].includes(url.searchParams.get("pageSize") ?? ""));
@@ -46,7 +49,12 @@ function normalizeDiscovery(url: URL) {
   for (const status of url.searchParams.getAll("status")) appendIf(result, "status", status, BOARD_GAME_STATUSES.has(status));
   for (const category of url.searchParams.getAll("category")) appendIf(result, "category", category, UUID_PATTERN.test(category));
   for (const location of url.searchParams.getAll("location")) appendIf(result, "location", location, UUID_PATTERN.test(location));
-  return canonicalPath(FALLBACK_PATH, result);
+  const isDefault = [...result].every(([key, value]) =>
+    (key === "page" && Number(value) === 1) ||
+    (key === "pageSize" && value === "24") ||
+    (key === "sort" && value === "popular"),
+  );
+  return isDefault ? FALLBACK_PATH : canonicalPath(FALLBACK_PATH, result);
 }
 
 function normalizeBorrowings(url: URL) {
@@ -89,10 +97,12 @@ function normalizeAdminBorrowings(url: URL) {
 }
 
 export function normalizeBoardGameReturnTo(value: unknown): string {
-  if (typeof value !== "string" || /[\u0000-\u001f\u007f]/.test(value)) return FALLBACK_PATH;
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u0020\u007f]/.test(value)) return FALLBACK_PATH;
   try {
+    decodeURI(value);
     const url = new URL(value, LOCAL_ORIGIN);
     if (url.origin !== LOCAL_ORIGIN || url.username || url.password || url.hash) return FALLBACK_PATH;
+    if (value.split("?", 1)[0] !== url.pathname) return FALLBACK_PATH;
     if ((url.pathname === "/" || url.pathname === "/dashboard") && !url.search) return url.pathname;
     if (url.pathname === FALLBACK_PATH) return normalizeDiscovery(url) ?? FALLBACK_PATH;
     if (url.pathname === "/borrowings") return normalizeBorrowings(url) ?? FALLBACK_PATH;
@@ -108,5 +118,31 @@ export function normalizeBoardGameReturnTo(value: unknown): string {
 }
 
 export function buildBoardGameDetailHref(boardGameId: string, returnTo: string) {
-  return `/board-games/${boardGameId}?${new URLSearchParams({ returnTo: normalizeBoardGameReturnTo(returnTo) })}`;
+  const path = `/board-games/${boardGameId}`;
+  const source = normalizeBoardGameReturnTo(returnTo);
+  return source === BOARD_GAME_LIST_PATH || source === "/" ? path : `${path}?${new URLSearchParams({ returnTo: source })}`;
+}
+
+export function getBoardGameReturnLink(returnTo: string): { href: string; label: string } | null {
+  if (returnTo === "/" || returnTo === BOARD_GAME_LIST_PATH) return null;
+  const pathname = returnTo.split("?", 1)[0];
+  switch (pathname) {
+    case BOARD_GAME_LIST_PATH: {
+      const filters = new URLSearchParams(returnTo.split("?")[1]);
+      const hasFilter = ["search", "status", "category", "location"].some((key) => filters.has(key));
+      return { href: returnTo, label: hasFilter ? "返回桌遊搜尋與篩選結果" : "返回原桌遊列表" };
+    }
+    case "/dashboard":
+      return { href: returnTo, label: "返回儀表板" };
+    case "/borrowings":
+      return { href: returnTo, label: "返回借用紀錄" };
+    case "/admin/board-games/borrowings":
+      return { href: returnTo, label: "返回桌遊借用管理" };
+    default:
+      if (!/^\/profile(?:\/|$)/.test(pathname)) return null;
+      return {
+        href: `${returnTo}#profile-reviews`,
+        label: pathname === "/profile" ? "返回個人檔案" : "返回公開個人頁面",
+      };
+  }
 }

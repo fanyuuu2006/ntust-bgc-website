@@ -51,7 +51,7 @@ test("homepage and canonical announcements reuse one feature-owned row grammar",
   assert.match(row, /<Link/);
   assert.match(row, /<time/);
   assert.match(row, /px-2/);
-  assert.match(row, /hover:bg-\(--surface-subtle\)/);
+  assert.match(row, /hover:bg-\(--interactive-surface-hover\)/);
   assert.match(row, /group-hover:text-\(--interactive-primary\)/);
   assert.match(row, /focus-visible:outline-2/);
   assert.match(row, /line-clamp-2/);

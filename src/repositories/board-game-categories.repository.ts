@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
@@ -33,7 +34,7 @@ export const boardGameCategoriesRepository = {
     const { page, pageSize, from, to } = normalizePaginationOptions(options);
     let query = supabase.from("board_game_categories").select("*", { count: "exact" });
     if (options.search?.trim()) query = query.or(buildIlikeSearch(["name", "description"], options.search));
-    const { data, error, count } = await query.order("name", { ascending: true }).range(from, to);
+    const { data, error, count } = await readCountedRange(query.order("name", { ascending: true }), from, to);
     if (error) throwRepositoryError("取得桌遊分類管理清單失敗", error);
     return buildPaginationResult<BoardGameCategory>(data ?? [], count, page, pageSize);
   },

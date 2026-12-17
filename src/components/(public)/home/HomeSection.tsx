@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "@/utils/className";
 
 type HomeSectionProps = {
   id?: string;
@@ -16,7 +17,10 @@ export function HomeSection({ id, title, description, action, children, classNam
   return (
     <section id={id} aria-labelledby={titleId} className={`scroll-mt-20 ${className}`}>
       <div className="container py-10 sm:py-14 lg:py-16">
-        <div className="flex flex-col items-start gap-2 pb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className={cn(
+          "flex gap-x-4 gap-y-2 pb-5",
+          description ? "flex-col items-start sm:flex-row sm:items-end sm:justify-between" : "flex-wrap items-center justify-between",
+        )}>
           <div className="min-w-0">
             <h2 id={titleId} className="text-2xl font-bold text-(--text-primary) sm:text-3xl">{title}</h2>
             {description ? <p className="mt-1 text-sm text-(--text-muted) sm:text-base">{description}</p> : null}

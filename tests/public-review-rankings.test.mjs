@@ -110,7 +110,7 @@ test("review ranking UI shows public identity, game, rating, likes, date and can
   assert.match(html, /測試使用者/);
   assert.match(html, /測試桌遊/);
   assert.match(html, /aria-label="5 分"/);
-  assert.match(html, /aria-label="8 個讚"/);
+  assert.match(html, /8<span class="sr-only"> 個讚<\/span>/);
   assert.doesNotMatch(html, /<img/);
   assert.match(html, /line-clamp-2/);
   assert.match(html, /text-\(--text-primary\)/);
@@ -135,7 +135,7 @@ test("review ranking compact preview truncates to one line while keeping the sam
 
   assert.match(html, /line-clamp-1/);
   assert.doesNotMatch(html, /<img/);
-  assert.match(html, /aria-label="9 個讚"/);
+  assert.match(html, /9<span class="sr-only"> 個讚<\/span>/);
 });
 
 test("review ranking route is searchable, SSR paginated and discoverable without fake ranking routes", async () => {

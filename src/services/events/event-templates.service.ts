@@ -9,6 +9,7 @@ const templateShape = z.object({
   calendar_color: z.string().regex(CALENDAR_COLOR_PATTERN).nullable().optional(),
 });
 const templateSchema = templateShape.superRefine(validateDescription).transform(canonicalizeDescription);
+const templateUpdateSchema = templateShape.partial().superRefine(validateDescription).transform(canonicalizeDescription);
 
 export const eventTemplatesService = {
   list: () => eventTemplatesRepository.findMany(),
@@ -17,6 +18,6 @@ export const eventTemplatesService = {
     const data = await templateSchema.parseAsync(input);
     return eventTemplatesRepository.create({ description: null, description_format: "plain_text", rich_description: null, calendar_color: null, ...data });
   },
-  update: async (id: string, input: unknown) => eventTemplatesRepository.updateById(id, await templateShape.partial().superRefine(validateDescription).parseAsync(input)),
+  update: async (id: string, input: unknown) => eventTemplatesRepository.updateById(id, await templateUpdateSchema.parseAsync(input)),
   delete: (id: string) => eventTemplatesRepository.deleteById(id),
 };

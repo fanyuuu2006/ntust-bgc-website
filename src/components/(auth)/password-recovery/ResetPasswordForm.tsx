@@ -73,7 +73,7 @@ export function ResetPasswordForm({ invalidPassword }: { invalidPassword: boolea
     }
   }
 
-  return <form onSubmit={handleSubmit} noValidate aria-busy={pending || undefined} className="space-y-5">
+  return <form method="post" action="/api/auth/password-recovery/reset" onSubmit={handleSubmit} noValidate aria-busy={pending || undefined} className="space-y-5">
     {fields.map((field) => (
       <FieldInput
         key={field.id}

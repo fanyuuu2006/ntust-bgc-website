@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
@@ -13,8 +13,10 @@ export type AdminBorrowingQuery = {
   search?: string;
   status?: BorrowingStatus;
   overdue?: "true";
+  open?: "true";
   board_game_id?: string;
   user_id?: string;
+  userListReturnTo?: string;
   orderBy?: "created_at" | "borrowed_at" | "due_at" | "returned_at";
   orderDirection?: "asc" | "desc";
   page?: number;
@@ -45,7 +47,7 @@ export function AdminBorrowingFilters({ query }: { query: AdminBorrowingQuery })
     <AdminToolbar aria-label="桌遊借用管理搜尋與篩選">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
         <form
-          className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+          className={adminSearchRowClassName}
           aria-label="搜尋借用紀錄"
           onSubmit={(event) => {
             event.preventDefault();
@@ -73,16 +75,17 @@ export function AdminBorrowingFilters({ query }: { query: AdminBorrowingQuery })
           </Button>
         </form>
         <Select
-          value={query.overdue === "true" ? "overdue" : query.status ?? ""}
+          value={query.open === "true" ? "open" : query.overdue === "true" ? "overdue" : query.status ?? ""}
           onChange={(event) => {
             const selectedStatus = event.target.value;
             router.push(buildOwnedQueryHref({
               basePath: BASE_PATH,
               appliedQuery,
-              ownedKeys: ["status", "overdue"],
+              ownedKeys: ["status", "overdue", "open"],
               changes: {
-                status: selectedStatus === "overdue" ? "borrowed" : selectedStatus,
+                status: selectedStatus === "open" ? undefined : selectedStatus === "overdue" ? "borrowed" : selectedStatus,
                 overdue: selectedStatus === "overdue" ? "true" : undefined,
+                open: selectedStatus === "open" ? "true" : undefined,
               },
             }));
           }}
@@ -90,6 +93,7 @@ export function AdminBorrowingFilters({ query }: { query: AdminBorrowingQuery })
           className="w-full"
         >
           <option value="">全部狀態</option>
+          <option value="open">未完成</option>
           <option value="pending">待審核</option>
           <option value="approved">等待領取</option>
           <option value="borrowed">借出中（含逾期）</option>

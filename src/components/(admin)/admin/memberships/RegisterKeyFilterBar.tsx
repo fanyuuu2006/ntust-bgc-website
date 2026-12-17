@@ -1,4 +1,4 @@
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { PreservedQueryFields } from "@/components/query/PreservedQueryFields";
 import { QueryFilterDisclosure } from "@/components/query/QueryFilterDisclosure";
@@ -49,20 +49,22 @@ export function RegisterKeyFilterBar({
   });
 
   return (
-    <AdminToolbar className="grid grid-cols-2 gap-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center">
-      <form id="admin-register-key-search-form" method="GET" action={BASE_PATH} aria-label="搜尋社員註冊序號" className="col-span-2 min-w-0 lg:col-span-1">
+    <AdminToolbar className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <form id="admin-register-key-search-form" method="GET" action={BASE_PATH} aria-label="搜尋序號的數字編號" className={adminSearchRowClassName}>
         <PreservedQueryFields query={query} ownedKeys={["search"]} />
         <ClearableSearchInput
           id="register-key-search"
           initialValue={query.search}
           clearHref={clearSearchHref}
           name="search"
-          placeholder="搜尋社員註冊序號"
-          aria-label="搜尋社員註冊序號"
+          placeholder="搜尋數字編號（例如 123）"
+          aria-label="搜尋序號的數字編號"
+          inputMode="numeric"
+          pattern="[0-9]{1,9}"
           className="w-full"
         />
+        <Button type="submit" variant="primary" className="px-3">搜尋</Button>
       </form>
-      <Button type="submit" form="admin-register-key-search-form" variant="primary" className="w-full lg:w-auto">搜尋</Button>
       <QueryFilterDisclosure label={activeFilterCount ? `篩選 (${activeFilterCount})` : "篩選"} panelClassName="lg:min-w-72">
         <QueryFilterForm
           method="GET"

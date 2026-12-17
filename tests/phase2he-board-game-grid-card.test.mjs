@@ -66,8 +66,11 @@ test("public board-game page size accepts only its canonical grid-aligned values
   );
   assert.match(
     pageSizeSelect,
-    /buildQueryString\(query, \{[\s\S]*pageSize: event\.target\.value,[\s\S]*page: 1/,
+    /buildQueryString\(query, \{ \[pageKey\]: 1, pageSize: undefined \}\)/,
   );
+  assert.match(pageSizeSelect, /<Form action=\{basePath\}[^>]*>[\s\S]+?type="hidden" name=\{name\} value=\{value\}/);
+  assert.match(pageSizeSelect, /<Select\s+[\s\S]+?name="pageSize"[\s\S]+?requestSubmit\(\)/);
+  assert.match(pageSizeSelect, /<Button type="submit"[^>]*>套用每頁筆數<\/Button>/);
 });
 
 test("public board-game card keeps one vertical composition at every breakpoint", async () => {

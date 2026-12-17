@@ -1,4 +1,5 @@
 import { Node } from "@tiptap/react";
+import { resolveMediaDisplayUrl } from "@/libs/media/media-url";
 import { canonicalEditorContent } from "./editor-document";
 import { normalizeRichImageNode } from "./image";
 
@@ -20,12 +21,13 @@ export const RichContentImageExtension = Node.create({
   parseHTML() { return []; },
   renderHTML({ node }) {
     const image = normalizeRichImageNode(canonicalEditorContent(node.toJSON()));
-    if (!image) return ["div", { "data-media": "invalid-image" }, "無效圖片"];
+    const src = image && resolveMediaDisplayUrl(image.attrs.src);
+    if (!image || !src) return ["div", { "data-media": "invalid-image" }, "無效圖片"];
     return [
       "figure",
       { "data-media": "image", class: "rich-content-image rich-editor-image" },
       ["img", {
-        src: image.attrs.src,
+        src,
         alt: image.attrs.alt,
         draggable: "false",
       }],

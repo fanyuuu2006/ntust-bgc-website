@@ -8,8 +8,8 @@ import { ButtonLink } from "@/components/ui/Button";
 async function EventTemplatesPage({ searchParams }: { searchParams: Promise<{ create?: string }> }) {
   const [templates, params] = await Promise.all([eventTemplatesService.list(), searchParams]);
   return <>
-    <HeadingSection title="活動範本" breadcrumb={<AdminBreadcrumbs items={[{ href: "/admin", label: "管理總覽" }, { href: "/admin/events", label: "活動管理" }, { label: "活動範本" }]} />} description="重用常見活動內容，快速建立新活動。" actions={<ButtonLink href="/admin/events/templates?create=1">新增範本</ButtonLink>} />
-    <main className="container py-6"><EventTemplateManager templates={templates} initialCreate={params.create === "1"} /></main>
+    <HeadingSection collection title="活動範本" breadcrumb={<AdminBreadcrumbs items={[{ href: "/admin", label: "管理總覽" }, { href: "/admin/events", label: "活動管理" }, { label: "活動範本" }]} />} description="重用常見活動內容，快速建立新活動。" actions={<ButtonLink href="/admin/events/templates?create=1">新增範本</ButtonLink>} />
+    <section className="px-4 pb-6 sm:px-6 lg:px-8"><EventTemplateManager key={params.create ?? ""} templates={templates} initialCreate={params.create === "1"} /></section>
   </>;
 }
 

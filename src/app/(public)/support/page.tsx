@@ -19,7 +19,7 @@ export default async function SupportPage() {
   const paymentUrl = configuredSupportPaymentUrl();
 
   return (
-    <main className="container min-w-0 max-w-5xl py-8 sm:py-10 lg:py-12">
+    <section className="container min-w-0 max-w-5xl py-8 sm:py-10 lg:py-12">
       <PageHeader
         title="支持本站持續經營"
         description="網站從開發、維護到持續改善，都需要投入時間與心力。"
@@ -84,6 +84,6 @@ export default async function SupportPage() {
           </p>
         </div>
       </section>
-    </main>
+    </section>
   );
 }

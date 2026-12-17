@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import type {
@@ -119,12 +120,12 @@ export const membershipRegisterKeysRepository = {
     }
 
     if (options.search) {
-      query = query.ilike("register_key", `%${options.search}%`);
+      query = query.eq("sequence_number", Number(options.search));
     }
 
-    const { data, error, count } = await query
+    const { data, error, count } = await readCountedRange(query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true }), from, to);
 
     if (error) {
       throwRepositoryError("查詢社員註冊序號失敗", error);

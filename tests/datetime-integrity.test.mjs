@@ -15,6 +15,12 @@ function formHarness(path, name, props) {
     react: {
       ...React,
       useMemo: (fn) => fn(),
+      useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(),
+      useRef(initial) {
+        const index = cursor++;
+        states[index] ??= { current: initial };
+        return states[index];
+      },
       useState(initial) {
         const index = cursor++;
         if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
@@ -26,6 +32,7 @@ function formHarness(path, name, props) {
     "next/dynamic": { default: () => EditorStub },
     "next/navigation": { useRouter: () => ({ refresh() {} }) },
     "@/libs/api/client": { apiClient: async (...args) => calls.push(args) },
+    "@/contexts/ToastContext": { useToast: () => ({ showToast() {} }) },
   })[name];
   const tree = () => {
     cursor = 0;
@@ -72,7 +79,7 @@ test("event creation serializes Taiwan wall time and preserves null self-check-i
     h.find(tree, (element) => element.props?.id === id).props.onChange({ target: { value } });
     tree = h.tree();
   }
-  await h.find(tree, (element) => element.type === "form").props.onSubmit({ preventDefault() {} });
+  await h.find(tree, (element) => element.type === "form").props.onSubmit({ preventDefault() {}, nativeEvent: { submitter: null } });
   assert.equal(h.calls[0][1].body.start_time, "2026-09-16T14:25:00.000Z");
   assert.equal(h.calls[0][1].body.end_time, "2026-09-16T15:23:00.000Z");
   assert.equal(h.calls[0][1].body.check_in_opens_at, null);

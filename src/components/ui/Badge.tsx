@@ -26,7 +26,7 @@ export function Badge({ tone = "neutral", className, style, ...props }: BadgePro
       style={{
         backgroundColor: `color-mix(in oklab, ${token} 14%, var(--surface-default))`,
         borderColor: `color-mix(in oklab, ${token} 34%, var(--border-default))`,
-        color: token,
+        color: "var(--text-primary)",
         ...style,
       }}
       {...props}

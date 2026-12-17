@@ -1,7 +1,6 @@
 import { withServerErrorReference } from "@/libs/observability/server-render";
 import { buildAdminListHref, buildAdminReturnHref } from "@/utils/admin-return";
-import Link from "next/link";
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { ImmediateQuerySelect } from "@/components/query/ImmediateQuerySelect";
@@ -14,6 +13,7 @@ import { AnnouncementStatusBadge } from "@/components/(admin)/admin/announcement
 import { PaginatedCollection } from "@/components/Pagination/PaginatedCollection";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { AdminMobileSort } from "@/components/(admin)/admin/AdminMobileSort";
 import { EmptyState } from "@/components/ui/EmptyState";
 import {
   Table,
@@ -33,6 +33,7 @@ import { formatAdminDateTime } from "@/utils/date";
 import { parsePage } from "@/utils/pagination";
 
 const fields = ["title", "created_at", "updated_at", "published_at"] as const;
+const sortLabels = { title: "標題", created_at: "建立時間", updated_at: "更新時間", published_at: "發布時間" } as const;
 
 async function AdminAnnouncementsPage({
   searchParams,
@@ -108,8 +109,8 @@ async function AdminAnnouncementsPage({
       />
 
       <section className="space-y-3 px-4 pb-6 sm:px-6 lg:px-8">
-        <AdminToolbar className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_10rem_10rem] md:items-center">
-          <form className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]" aria-label="搜尋公告">
+        <AdminToolbar className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+          <form className={`${adminSearchRowClassName} col-span-full lg:col-span-1`} aria-label="搜尋公告">
             <PreservedQueryFields query={query} ownedKeys={["search"]} />
             <ClearableSearchInput
               initialValue={params.search}
@@ -135,12 +136,10 @@ async function AdminAnnouncementsPage({
               <option value="draft">草稿</option>
               <option value="published">已發布</option>
             </ImmediateQuerySelect>
-            <ImmediateQuerySelect appliedQuery={query} basePath="/admin/announcements" queryKey="orderBy" value={orderBy} aria-label="公告排序" className="w-full">
-              <option value="created_at">最近建立</option>
-              <option value="updated_at">最近更新</option>
-              <option value="published_at">最近發布</option>
-              <option value="title">標題</option>
+            <ImmediateQuerySelect appliedQuery={query} basePath="/admin/announcements" queryKey="orderBy" value={orderBy} aria-label="公告排序" className="hidden w-full lg:block">
+              {fields.map((field) => <option key={field} value={field}>{sortLabels[field]}</option>)}
             </ImmediateQuerySelect>
+            <AdminMobileSort action="/admin/announcements" query={query} fields={sortLabels} />
         </AdminToolbar>
 
         <PaginatedCollection page={page} pageSize={pageSize} total={result.total} totalPages={result.totalPages} basePath="/admin/announcements" pageSizeOptions={[10, 20, 50, 100]} query={query} paginationClassName="p-4">
@@ -160,14 +159,7 @@ async function AdminAnnouncementsPage({
               {result.data.map((announcement) => (
                 <Card key={announcement.id} className="rounded-xl p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={buildAdminReturnHref(`/admin/announcements/${announcement.id}/edit`, returnTo, "/admin/announcements")}
-                        className="block wrap-anywhere font-semibold hover:underline"
-                      >
-                        {announcement.title}
-                      </Link>
-                    </div>
+                    <h2 className="min-w-0 flex-1 wrap-anywhere font-semibold">{announcement.title}</h2>
                     <span className="shrink-0">
                       <AnnouncementStatusBadge published={announcement.is_published} />
                     </span>
@@ -187,8 +179,8 @@ async function AdminAnnouncementsPage({
               ))}
             </div>
 
-            <AdminListSection className="hidden lg:block">
-              <Table className="table-fixed">
+            <AdminListSection scrollLabel="公告資料表捲動區" className="hidden lg:block">
+              <Table aria-label="公告" className="table-fixed">
                 <TableHeader>
                   <TableRow>
                     <SortableTableHeader

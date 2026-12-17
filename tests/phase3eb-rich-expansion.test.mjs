@@ -95,7 +95,7 @@ function formHarness(path, name, props, fail = false) {
   const states = [], calls = [], navigations = [];
   function EditorStub() {}
   const component = load(path, {
-    react: { ...React, useEffect() {}, useMemo: (fn) => fn(), useRef: (initial) => ({ current: initial }), useState(initial) {
+    react: { ...React, useEffect() {}, useMemo: (fn) => fn(), useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(), useRef: (initial) => ({ current: initial }), useState(initial) {
       const index = cursor++;
       if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
       return [states[index], (next) => { states[index] = typeof next === "function" ? next(states[index]) : next; }];
@@ -149,11 +149,12 @@ test("event create and edit emit rich descriptions; failed saves retain edits", 
     if (editing) assert.equal(content.plainTextFromRichContent(editor.props.initialContent), existing.description);
     editor.props.onChange(doc(paragraph));
     tree = h.tree();
-    await h.find(tree, (e) => e.type === "form").props.onSubmit({ preventDefault() {} });
+    const submit = { preventDefault() {}, nativeEvent: { submitter: null } };
+    await h.find(tree, (e) => e.type === "form").props.onSubmit(submit);
     assert.equal(h.calls[0][1].method, editing ? "PATCH" : "POST");
     assert.deepEqual(h.calls[0][1].body.rich_description, doc(paragraph));
     assert.deepEqual(h.navigations, []);
-    await h.find(h.tree(), (e) => e.type === "form").props.onSubmit({ preventDefault() {} });
+    await h.find(h.tree(), (e) => e.type === "form").props.onSubmit(submit);
     assert.deepEqual(h.calls[1][1].body.rich_description, doc(paragraph));
   }
 });

@@ -150,14 +150,14 @@ async function attachAdminMembershipDetails(
   });
 }
 
-async function findMatchedUserIds(search?: string): Promise<string[] | undefined> {
+async function findMatchedUserIds(search?: string, requireCompleteSearch = false): Promise<string[] | undefined> {
   if (!search) return undefined;
   return [
     ...new Set(
       (
         await Promise.all([
-          usersRepository.findIdsBySearch(search),
-          userProfilesRepository.findUserIdsBySearch(search),
+          usersRepository.findIdsBySearch(search, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(search, requireCompleteSearch),
         ])
       ).flat(),
     ),
@@ -313,19 +313,22 @@ export const membershipService = {
 
   listAdminMemberships: async (
     input: unknown,
+    requireCompleteSearch = false,
   ): Promise<ReturnType<typeof buildPaginationResult<AdminMembership>>> => {
     const query = listAdminMembershipsQuerySchema.parse(input);
     const maxPageSize = typeof input === "object" && input !== null && "maxPageSize" in input
       ? Number(input.maxPageSize)
       : undefined;
-    const matchedUserIds = await findMatchedUserIds(query.search);
+    const matchedUserIds = await findMatchedUserIds(query.search, requireCompleteSearch);
 
     const options: FindManyAdminMembershipsOptions = {
       page: query.page,
       pageSize: query.pageSize,
       maxPageSize,
       academicYearId: query.academic_year_id,
-      userIds: matchedUserIds,
+      userIds: query.user_id
+        ? [query.user_id].filter((id) => matchedUserIds?.includes(id) ?? true)
+        : matchedUserIds,
       status: query.status,
       orderBy: query.orderBy,
       orderDirection: query.orderDirection,

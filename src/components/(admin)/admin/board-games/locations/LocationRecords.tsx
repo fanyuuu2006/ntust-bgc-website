@@ -134,8 +134,8 @@ export function LocationRecords({ items, hasQuery = false }: { items: LocationRe
             ))}
           </div>
 
-          <AdminListSection className="hidden md:block">
-            <Table className="min-w-160">
+          <AdminListSection scrollLabel="桌遊位置資料表捲動區" className="hidden md:block">
+            <Table aria-label="桌遊位置" className="min-w-160">
               <TableHeader>
                 <TableRow>
                   <TableHead>名稱</TableHead>

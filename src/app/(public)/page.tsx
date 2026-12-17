@@ -41,7 +41,7 @@ export default async function HomePage() {
         ]}
       />
       <HomeHero settings={settings} />
-      <HomeSection id="upcoming-events" title="近期活動" description="找一場喜歡的活動，一起來玩桌遊。" action={{ label: "查看全部", href: "/schedule" }} className="bg-(--surface-subtle)">
+      <HomeSection id="upcoming-events" title="近期活動" action={{ label: "查看行事曆", href: "/schedule" }} className="bg-(--surface-subtle)">
         <PublicUpcomingEventsPreview />
       </HomeSection>
       <LatestAnnouncementsSection />

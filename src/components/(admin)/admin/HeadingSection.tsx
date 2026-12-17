@@ -1,9 +1,12 @@
 import type { ReactNode } from "react";
 import { cn } from "@/utils/className";
 
+export const adminPageGutter = "px-4 sm:px-6 lg:px-8";
+
 type HeadingSectionProps = React.HTMLAttributes<HTMLElement> & {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  leading?: ReactNode;
   breadcrumb?: ReactNode;
   actions?: ReactNode;
   collection?: boolean;
@@ -12,6 +15,7 @@ type HeadingSectionProps = React.HTMLAttributes<HTMLElement> & {
 export const HeadingSection = ({
   title,
   description,
+  leading,
   breadcrumb,
   actions,
   collection = false,
@@ -22,32 +26,27 @@ export const HeadingSection = ({
     <section
       {...rest}
       className={cn(
-        "flex flex-col gap-2 px-4 pt-3 pb-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-6 sm:pt-5 sm:pb-3 lg:px-8",
+        "flex flex-col gap-2 pt-3 pb-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:pt-5 sm:pb-3",
+        adminPageGutter,
         collection && actions && "gap-0 py-2",
         className,
       )}
     >
       <div className="min-w-0 wrap-anywhere">
         {breadcrumb ? <div className="mb-2">{breadcrumb}</div> : null}
-        <h1
-          className={cn(
-            "text-lg font-semibold leading-tight text-(--text-primary) sm:text-2xl",
-            collection && "sr-only",
-          )}
-        >
-          {title}
-        </h1>
-
-        {description && (
-          <p
-            className={cn(
-              "mt-1 text-xs text-(--text-muted) sm:text-sm",
-              collection && "sr-only",
+        <div className={leading ? "flex min-w-0 items-center gap-3" : undefined}>
+          {leading ? <div className="shrink-0">{leading}</div> : null}
+          <div className="min-w-0">
+            <h1 className={cn("text-lg font-semibold leading-tight text-(--text-primary) sm:text-2xl", collection && "sr-only")}>
+              {title}
+            </h1>
+            {description && (
+              <p className={cn("mt-1 text-xs text-(--text-muted) sm:text-sm", collection && "sr-only")}>
+                {description}
+              </p>
             )}
-          >
-            {description}
-          </p>
-        )}
+          </div>
+        </div>
       </div>
 
       {actions && (

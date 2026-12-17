@@ -22,7 +22,7 @@ export type GeneratedOccurrence = { originalStartTime: string; startTime: string
 function dateOnly(value: string): Date {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("日期格式不正確");
   const date = new Date(`${value}T00:00:00Z`);
-  if (date.toISOString().slice(0, 10) !== value) throw new Error("日期不存在");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error("日期不存在");
   return date;
 }
 function dateText(date: Date) { return date.toISOString().slice(0, 10); }
@@ -50,7 +50,7 @@ function localToUtc(local: string, timezone: string): string {
 }
 
 /** 以 local date 產生 occurrence；月末不存在的日期會略過，不自動調整到月底。 */
-export function generateOccurrences(input: { startDate: string; startTime: string; endTime: string; timezone?: string; recurrenceRule: RecurrenceRule }): GeneratedOccurrence[] {
+export function generateOccurrences(input: { startDate: string; endDate?: string; startTime: string; endTime: string; timezone?: string; recurrenceRule: RecurrenceRule }): GeneratedOccurrence[] {
   const timezone = input.timezone ?? RECURRENCE_DEFAULT_TIMEZONE;
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone }).format();
@@ -59,6 +59,10 @@ export function generateOccurrences(input: { startDate: string; startTime: strin
   }
   const rule = recurrenceRuleSchema.parse(input.recurrenceRule);
   const start = dateOnly(input.startDate);
+  const endDayOffset = input.endDate
+    ? daysBetween(start, dateOnly(input.endDate))
+    : Number(input.endTime.padEnd(8, ":00") <= input.startTime.padEnd(8, ":00"));
+  if (endDayOffset < 0) throw new Error("活動結束時間須晚於開始時間");
   const until = rule.until ? dateOnly(rule.until) : null;
   if (until && until < start) throw new Error("結束日期不可早於開始日期");
   const result: GeneratedOccurrence[] = [];
@@ -73,9 +77,9 @@ export function generateOccurrences(input: { startDate: string; startTime: strin
       if (until && cursor > until) break;
       const original = `${dateText(cursor)}T${input.startTime}`;
       const startTime = localToUtc(original, timezone);
-      let endDate = dateText(cursor);
-      if (input.endTime <= input.startTime) endDate = dateText(addDays(cursor, 1));
+      const endDate = dateText(addDays(cursor, endDayOffset));
       const endTime = localToUtc(`${endDate}T${input.endTime}`, timezone);
+      if (endTime <= startTime) throw new Error("活動結束時間須晚於開始時間");
       const key = `${timezone}:${original}`;
       if (seen.has(key)) throw new Error("產生重複的活動場次");
       seen.add(key); result.push({ originalStartTime: original, startTime, endTime, timezone, recurrenceInstanceKey: key });
@@ -85,4 +89,17 @@ export function generateOccurrences(input: { startDate: string; startTime: strin
   }
   if (guard >= 100000) throw new Error("重複規則展開超過安全上限");
   return result;
+}
+
+/** 依表單首日計算簽到的當地日偏移，讓每場保留相同的當地時段。 */
+export function occurrenceCheckInTime(baseDate: string, occurrence: GeneratedOccurrence, value?: string | null): string | null {
+  if (!value) return null;
+  const formatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: occurrence.timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  const parts = Object.fromEntries(formatter.formatToParts(new Date(value)).map(({ type, value }) => [type, value]));
+  const offset = daysBetween(dateOnly(baseDate), dateOnly(`${parts.year}-${parts.month}-${parts.day}`));
+  const day = addDays(dateOnly(occurrence.originalStartTime.slice(0, 10)), offset);
+  return localToUtc(`${dateText(day)}T${parts.hour}:${parts.minute}:${parts.second}`, occurrence.timezone);
 }

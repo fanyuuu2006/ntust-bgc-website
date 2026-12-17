@@ -4,6 +4,7 @@ import type { HTMLAttributes } from "react";
 import { MembershipStatusBadge } from "@/components/MembershipStatusBadge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { DetailField } from "@/components/ui/DetailField";
 import type { MembershipWithAcademicYear } from "@/services/memberships/memberships.types";
 import type { UserProfile } from "@/types/database";
 import { MEMBERSHIP_TYPE_LABEL } from "@/utils/membership";
@@ -19,22 +20,6 @@ type InfoField = {
   label: string;
   value: string | null;
 };
-
-function InfoField({ label, value }: Omit<InfoField, "key">) {
-  const displayValue = value?.trim();
-
-  return (
-    <div className="min-w-0 border-b border-(--border-muted) py-3 last:border-b-0 sm:nth-last-[-n+2]:border-b-0">
-      <dt className="text-xs font-medium text-(--text-muted)">{label}</dt>
-      <dd
-        title={displayValue || undefined}
-        className="mt-1 wrap-break-word text-sm font-semibold text-(--text-primary)"
-      >
-        {displayValue || "尚未填寫"}
-      </dd>
-    </div>
-  );
-}
 
 export function ProfileDetailsSection({
   profile,
@@ -74,9 +59,9 @@ export function ProfileDetailsSection({
             </ButtonLink>
           </div>
 
-          <dl className="mt-3 grid min-w-0 grid-cols-1 sm:grid-cols-2 sm:gap-x-8">
-            {fields.map(({ key, ...field }) => (
-              <InfoField key={key} {...field} />
+          <dl className="mt-4 grid min-w-0 grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8">
+            {fields.map(({ key, label, value }) => (
+              <DetailField key={key} label={label}>{value}</DetailField>
             ))}
           </dl>
         </section>

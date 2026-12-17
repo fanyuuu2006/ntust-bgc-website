@@ -37,9 +37,11 @@ export function EventColorPicker({
             </span>
           </button>
         ))}
-        <label htmlFor={id} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm text-(--text-secondary) hover:bg-(--surface-subtle) ${!PRESET_COLORS.includes(color.toUpperCase()) ? "border-(--text-primary)" : "border-(--border-default)"}`}>
-          <input id={id} type="color" value={color} disabled={disabled} onChange={(event) => onChange(event.target.value)} className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0" />
+        <label htmlFor={id} className={`relative inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-2.5 text-sm text-(--text-secondary) hover:bg-(--surface-subtle) focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--focus-ring) ${!PRESET_COLORS.includes(color.toUpperCase()) ? "border-(--text-primary)" : "border-(--border-default)"}`}>
+          <span aria-hidden="true" className="size-4 rounded-sm border border-(--border-default)" style={{ backgroundColor: color }} />
           自訂
+          <input id={id} type="color" value={color} disabled={disabled} onChange={(event) => onChange(event.target.value)}
+            className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
         </label>
       </div>
     </div>

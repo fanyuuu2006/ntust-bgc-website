@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { SortableTableHeader } from "@/components/(admin)/admin/SortableTableHeader";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
 import { AdminBulkActionBar } from "@/components/(admin)/admin/AdminBulkActionBar";
-import { AdminMobileBulkModeButton } from "@/components/(admin)/admin/AdminMobileBulkModeButton";
+import { AdminCardSelectionActions } from "@/components/(admin)/admin/AdminCardSelectionActions";
 import { AdminSelectionCheckbox } from "@/components/(admin)/admin/AdminSelectionCheckbox";
 import { AdminUserLink } from "@/components/(admin)/admin/users/AdminUserLink";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -33,6 +33,8 @@ import {
 import { MemberStatusBadge, MEMBERSHIP_STATUS_LABEL, MembershipTypeLabel } from "./MemberStatusBadge";
 
 type Query = {
+  user_id?: string;
+  userListReturnTo?: string;
   orderBy?: "joined_at" | "created_at" | "status";
   orderDirection?: "asc" | "desc";
   search?: string;
@@ -52,10 +54,12 @@ export function MembershipRecords({
   memberships,
   years,
   query,
+  summary,
 }: {
   memberships: AdminMembership[];
   years: AcademicYear[];
   query: Query;
+  summary?: React.ReactNode;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -229,7 +233,7 @@ export function MembershipRecords({
         tone: "success",
         message: `已更新 ${response.data.updatedCount} 筆社員資格`,
       });
-      showToast("success", `已更新 \${response.data.updatedCount} 筆社員資格`);
+      showToast("success", `已更新 ${response.data.updatedCount} 筆社員資格`);
       router.refresh();
     } catch (caught) {
       setIsBulkDialogOpen(false);
@@ -251,7 +255,9 @@ export function MembershipRecords({
       <QueryEmptyState
         title="找不到符合條件的社員資格"
         description="請調整搜尋或篩選條件後再試。"
-        clearHref="/admin/memberships"
+        clearHref={query.user_id
+          ? `/admin/memberships?${new URLSearchParams({ user_id: query.user_id, ...(query.userListReturnTo ? { userListReturnTo: query.userListReturnTo } : {}) })}`
+          : "/admin/memberships"}
       />
     ) : (
       <EmptyState title="目前沒有社員資格紀錄" />
@@ -267,13 +273,14 @@ export function MembershipRecords({
         />
       ) : null}
 
-      <AdminMobileBulkModeButton active={mobileBulkMode} disabled={isMutating} selectedCount={selectedCount} selectionControl={<div className="flex items-center gap-1 text-sm"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={(checked) => { setCurrentPageSelected(checked); setBulkFeedback(null); }} label="選取本頁全部社員資格" />全選本頁</div>} onChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }} />
-
-      {selectedCount > 0 ? (
         <AdminBulkActionBar
+          summary={summary}
+          mobileMode={mobileBulkMode}
+          onMobileModeChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }}
+          selectPage={<div className="flex items-center gap-1 text-xs whitespace-nowrap"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={(checked) => { setCurrentPageSelected(checked); setBulkFeedback(null); }} label="選取本頁全部社員資格" />全選本頁</div>}
           selectedCount={selectedCount}
           disabled={isMutating}
-          mobilePresentation="panel"
+
           onClear={() => { clearSelection(); setMobileBulkMode(false); }}
           notice={selectedAcademicYearCount > 1 ? "需先將清單篩選為單一學年度，再重新選取要更新的紀錄。" : undefined}
         >
@@ -317,10 +324,9 @@ export function MembershipRecords({
             </Button>
           ) : null}
         </AdminBulkActionBar>
-      ) : null}
 
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[1168px]">
+      <AdminListSection scrollLabel="社員資格資料表捲動區" className="hidden lg:block">
+        <Table aria-label="社員資格" className="min-w-[1168px]">
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">
@@ -406,16 +412,10 @@ export function MembershipRecords({
 
       <div className="grid gap-2.5 lg:hidden">
         {memberships.map((membership) => (
-          <Card key={membership.id} className="space-y-2.5 p-3 sm:p-4">
+          <Card key={membership.id} selected={mobileBulkMode && selectedIds.has(membership.id)} className="space-y-2.5 p-3 sm:p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                {mobileBulkMode ? <AdminSelectionCheckbox
-                  checked={selectedIds.has(membership.id)}
-                  disabled={isMutating}
-                  onCheckedChange={(checked) => { setMembershipSelected(membership.id, checked); setBulkFeedback(null); }}
-                  label={`選取 ${membership.user.name} 的社員資格`}
-                  containerClassName="-mt-1 -ml-1"
-                /> : null}
+
                 <AdminUserLink
                   userId={membership.user.id}
                   identity={{
@@ -448,19 +448,37 @@ export function MembershipRecords({
                 <dd>{formatAdminDateTime(membership.joined_at)}</dd>
               </div>
             </dl>
-            {!mobileBulkMode ? <div className="flex flex-wrap gap-2 border-t border-(--border-muted) pt-3">
-              <MembershipRowActions
-                membership={membership}
-                disabled={isMutating}
-                onEdit={openEditDialog}
-                onDelete={openDeleteDialog}
-              />
-            </div> : null}
+            <AdminCardSelectionActions
+              active={mobileBulkMode}
+              checkbox={
+                <AdminSelectionCheckbox showLabel
+                  checked={selectedIds.has(membership.id)}
+                  disabled={isMutating}
+                  onCheckedChange={(checked) => { setMembershipSelected(membership.id, checked); setBulkFeedback(null); }}
+                  label={`選取 ${membership.user.name} 的社員資格`}
+                />
+              }
+            >
+              <div className="flex flex-wrap gap-2">
+                <MembershipRowActions
+                  membership={membership}
+                  disabled={isMutating}
+                  onEdit={openEditDialog}
+                  onDelete={openDeleteDialog}
+                />
+              </div>
+            </AdminCardSelectionActions>
           </Card>
         ))}
       </div>
 
-      <Modal open={editingMembership !== null} onClose={closeEditDialog} title="編輯社員資格">
+      <Modal
+        open={editingMembership !== null}
+        onClose={closeEditDialog}
+        closeDisabled={isSaving}
+        title="編輯社員資格"
+        description={editingMembership ? `社員：${editingMembership.user.name}` : undefined}
+      >
         <form onSubmit={saveMembership} className="space-y-4">
           <Field label="學年度" htmlFor="membership-year" required>
             <Select
@@ -523,11 +541,13 @@ export function MembershipRecords({
         title="刪除社員資格"
         description={
           deletingMembership
-            ? `確定要刪除這筆社員資格嗎？${deleteError ? ` ${deleteError}` : ""}`
+            ? `確定要刪除「${deletingMembership.user.name}」${deletingMembership.academic_year ? `的 ${deletingMembership.academic_year.year} 學年度` : "的"}社員資格嗎？`
             : ""
         }
         confirmLabel="確認刪除"
-      />
+      >
+        {deleteError ? <FormFeedback error={deleteError} /> : null}
+      </ConfirmDialog>
       <ConfirmDialog
         open={isBulkDialogOpen}
         onClose={() => !isBulkUpdating && setIsBulkDialogOpen(false)}

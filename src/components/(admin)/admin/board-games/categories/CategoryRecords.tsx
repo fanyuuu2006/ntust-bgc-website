@@ -134,8 +134,8 @@ export function CategoryRecords({ items, hasQuery = false }: { items: CategoryRe
             ))}
           </div>
 
-          <AdminListSection className="hidden md:block">
-            <Table className="min-w-160">
+          <AdminListSection scrollLabel="桌遊種類資料表捲動區" className="hidden md:block">
+            <Table aria-label="桌遊種類" className="min-w-160">
               <TableHeader>
                 <TableRow>
                   <TableHead>名稱</TableHead>

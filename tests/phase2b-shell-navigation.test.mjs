@@ -4,6 +4,12 @@ import test from "node:test";
 
 const readSource = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
+test("the development indicator stays out of the navigation hit areas", async () => {
+  const { default: config } = await import("../next.config.ts");
+
+  assert.equal(config.devIndicators, false);
+});
+
 test("WebsiteShell provides the application landmark and a keyboard skip link", async () => {
   const source = await readSource("src/components/layouts/WebsiteShell.tsx");
 
@@ -27,7 +33,7 @@ test("navigation keeps public discovery primary and exposes member routes throug
   assert.match(header, /items=\{publicNavigation\}/);
   assert.match(desktop, /aria-current/);
   assert.match(mobile, /aria-current/);
-  assert.match(mobile, /variant="ghost"/);
+  assert.match(mobile, /<summary[\s\S]*?className="btn ghost/);
 });
 
 test("Header uses one responsive composition with a centered mobile brand and right-side desktop actions", async () => {
@@ -56,7 +62,7 @@ test("account navigation stays flat, keeps admin secondary, and never derives it
   assert.doesNotMatch(menu, /membership\.type|lifetime/);
   assert.match(navigation, /adminNavigation/);
   assert.doesNotMatch(menu, /MenuGroup|clubNavigation|accountNavigation/);
-  assert.match(menu, /variant="ghost"/);
+  assert.match(menu, /<summary[\s\S]*?className="btn ghost/);
 });
 
 test("current-user lookup is request memoized without a client-side auth fetch", async () => {

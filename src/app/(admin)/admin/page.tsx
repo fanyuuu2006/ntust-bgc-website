@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3, CalendarDays, ClipboardCheck, PackageOpen } from "lucide-react";
+import { ArrowRight, BarChart3, ClipboardCheck, PackageOpen } from "lucide-react";
 import { withServerErrorReference } from "@/libs/observability/server-render";
 import { PageHeader } from "@/components/PageHeader";
 import { boardGamesService } from "@/services/board-games/board-games.service";
@@ -9,7 +9,7 @@ import { AdminAttentionQueue, AdminQuickLinks } from "@/components/(admin)/admin
 async function getAdminEventSnapshot() {
   try {
     const [upcoming, draft] = await Promise.all([
-      eventsService.getEvents({ page: 1, pageSize: 3, status: "upcoming", orderBy: "start_time", orderDirection: "asc" }),
+      eventsService.getEvents({ page: 1, pageSize: 3, status: "upcoming", publicationStatus: "published", excludeCancelled: true, orderBy: "start_time", orderDirection: "asc" }),
       eventsService.getEvents({ page: 1, pageSize: 1, publicationStatus: "draft", orderBy: "created_at", orderDirection: "desc" }),
     ]);
     return { upcoming, draftCount: draft.total };
@@ -35,7 +35,7 @@ async function AdminPage() {
     <AdminQuickLinks />
     <section aria-labelledby="admin-status-title" className="space-y-3">
       <div className="flex items-center gap-2"><BarChart3 aria-hidden="true" className="size-5 text-(--text-muted)" /><h2 id="admin-status-title" className="text-base font-semibold text-(--text-primary)">營運概況</h2></div>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-(--border-muted) py-3 text-sm sm:grid-cols-4"><StatusItem label="桌遊總數" value={totalGames} href="/admin/board-games" icon={PackageOpen} /><StatusItem label="等待領取" value={approvedBorrowings} href="/admin/board-games/borrowings?page=1&status=approved" icon={ClipboardCheck} /><StatusItem label="借出中" value={borrowedGames} href="/admin/board-games/borrowings?page=1&status=borrowed" icon={PackageOpen} /><StatusItem label="活動草稿" value={eventSnapshot.draftCount} href="/admin/events?publication_status=draft" icon={CalendarDays} /></div>
+      <div className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-(--border-muted) py-3 text-sm sm:grid-cols-3"><StatusItem label="桌遊總數" value={totalGames} href="/admin/board-games" icon={PackageOpen} /><StatusItem label="等待領取" value={approvedBorrowings} href="/admin/board-games/borrowings?page=1&status=approved" icon={ClipboardCheck} /><StatusItem label="借出中" value={borrowedGames} href="/admin/board-games/borrowings?page=1&status=borrowed" icon={PackageOpen} /></div>
     </section>
   </section>;
 }

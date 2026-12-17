@@ -4,6 +4,15 @@ import { load } from "./helpers/load-app-module.mjs";
 
 const recurrence = load("src/services/events/recurrence.ts");
 
+test("multi-day recurrence and check-in carry wall-clock dates across DST", () => {
+  const occurrences = recurrence.generateOccurrences({
+    startDate: "2026-03-07", endDate: "2026-03-09", startTime: "23:00", endTime: "01:00",
+    timezone: "America/New_York", recurrenceRule: { frequency: "daily", interval: 7, count: 2 },
+  });
+  assert.deepEqual(occurrences.map((item) => item.endTime), ["2026-03-09T05:00:00.000Z", "2026-03-16T05:00:00.000Z"]);
+  assert.deepEqual(occurrences.map((item) => recurrence.occurrenceCheckInTime("2026-03-07", item, "2026-03-08T03:45:00Z")), ["2026-03-08T03:45:00.000Z", "2026-03-15T02:45:00.000Z"]);
+});
+
 const rule = (frequency, extra = {}) => ({ frequency, interval: 1, count: 3, ...extra });
 
 test("daily recurrence supports interval and count", () => {

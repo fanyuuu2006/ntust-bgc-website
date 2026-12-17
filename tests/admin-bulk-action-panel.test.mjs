@@ -34,15 +34,16 @@ async function withDom(run) {
   }
 }
 
-const click = (element) => act(async () => element.click());
-
 function renderPanel(AdminBulkActionBar, props = {}) {
   return createElement(
     AdminBulkActionBar,
     {
       selectedCount: 2,
       onClear: () => {},
-      mobilePresentation: "panel",
+      mobileMode: true,
+      onMobileModeChange: () => {},
+      selectPage: "全選本頁",
+      summary: "顯示 1–20，共 25 筆",
       desktopBreakpoint: "xl",
       ...props,
     },
@@ -50,126 +51,36 @@ function renderPanel(AdminBulkActionBar, props = {}) {
   );
 }
 
-test("mobile bulk action panel exposes controlled disclosure semantics", async () => {
-  const { AdminBulkActionBar } = load(
-    "src/components/(admin)/admin/AdminBulkActionBar.tsx",
-  );
+const loadBar = () => load(
+  "src/components/(admin)/admin/AdminBulkActionBar.tsx",
+  { "./AnchoredPopover.module.css": { default: { panel: "panel" } } },
+).AdminBulkActionBar;
 
-  await withDom(async ({ dom, host, root }) => {
+test("mobile batch controls share one toolbar and delegate dismissal to a native popover", async () => {
+  const AdminBulkActionBar = loadBar();
+  await withDom(async ({ host, root }) => {
     await act(async () => root.render(renderPanel(AdminBulkActionBar)));
-
-    const trigger = host.querySelector('button[aria-controls]');
-    const panelId = trigger.getAttribute("aria-controls");
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.getElementById(panelId), null);
-
-    await click(trigger);
-    const panel = dom.window.document.getElementById(panelId);
-    assert.equal(trigger.getAttribute("aria-expanded"), "true");
+    const toolbar = host.querySelector("[data-selection-toolbar]");
+    const trigger = toolbar.querySelector('button[popovertarget]');
+    const panel = host.querySelector("[popover]");
+    assert.equal(trigger.getAttribute("popovertarget"), panel.id);
+    assert.equal(panel.getAttribute("popover"), "auto");
     assert.equal(panel.textContent, "套用變更");
-
-    panel.querySelector("button").focus();
-    await act(async () =>
-      dom.window.document.dispatchEvent(
-        new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.activeElement, trigger);
-  });
-});
-
-test("outside pointer closes the mobile panel without stealing focus", async () => {
-  const { AdminBulkActionBar } = load(
-    "src/components/(admin)/admin/AdminBulkActionBar.tsx",
-  );
-
-  await withDom(async ({ dom, host, root }) => {
-    await act(async () => root.render(renderPanel(AdminBulkActionBar)));
-    const trigger = host.querySelector('button[aria-controls]');
-    await click(trigger);
-
-    const outside = dom.window.document.querySelector("#outside");
-    outside.focus();
-    await act(async () =>
-      outside.dispatchEvent(
-        new dom.window.MouseEvent("pointerdown", { bubbles: true }),
-      ),
-    );
-
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.activeElement, outside);
-  });
-});
-
-test("removing the selected action surface resets panel state on remount", async () => {
-  const { AdminBulkActionBar } = load(
-    "src/components/(admin)/admin/AdminBulkActionBar.tsx",
-  );
-
-  await withDom(async ({ host, root }) => {
-    await act(async () => root.render(renderPanel(AdminBulkActionBar)));
-    await click(host.querySelector('button[aria-controls]'));
-
-    await act(async () => root.render(null));
-    assert.equal(host.firstElementChild, null);
-
-    await act(async () => root.render(renderPanel(AdminBulkActionBar)));
-    assert.equal(
-      host.querySelector('button[aria-controls]').getAttribute("aria-expanded"),
-      "false",
-    );
-  });
-});
-
-test("inline mobile actions remain directly available without disclosure or scrolling", async () => {
-  const { AdminBulkActionBar } = load(
-    "src/components/(admin)/admin/AdminBulkActionBar.tsx",
-  );
-
-  await withDom(async ({ host, root }) => {
-    await act(async () =>
-      root.render(
-        createElement(
-          AdminBulkActionBar,
-          {
-            selectedCount: 2,
-            onClear: () => {},
-            mobilePresentation: "inline",
-          },
-          createElement("button", { type: "button" }, "複製已選序號"),
-        ),
-      ),
-    );
-
-    assert.equal(host.querySelector('button[aria-controls]'), null);
-    assert.match(host.textContent, /複製已選序號/);
-    assert.doesNotMatch(host.innerHTML, /overflow-x-auto|flex-nowrap/);
-  });
-});
-
-test("a panel opened before loading can still close and return focus", async () => {
-  const { AdminBulkActionBar } = load(
-    "src/components/(admin)/admin/AdminBulkActionBar.tsx",
-  );
-
-  await withDom(async ({ dom, host, root }) => {
-    await act(async () => root.render(renderPanel(AdminBulkActionBar)));
-    const trigger = host.querySelector('button[aria-controls]');
-    await click(trigger);
-
-    await act(async () =>
-      root.render(renderPanel(AdminBulkActionBar, { disabled: true })),
-    );
     assert.equal(trigger.disabled, false);
+    assert.match(toolbar.textContent, /全選本頁.*已選 2 筆/);
+  });
+});
 
-    await act(async () =>
-      dom.window.document.dispatchEvent(
-        new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.activeElement, trigger);
-    assert.equal(trigger.disabled, true);
+test("browsing shows the summary and selection entry, and zero selection disables batch operations", async () => {
+  const AdminBulkActionBar = loadBar();
+  await withDom(async ({ host, root }) => {
+    await act(async () => root.render(renderPanel(AdminBulkActionBar, { mobileMode: false, selectedCount: 0 })));
+    const toolbar = host.querySelector("[data-selection-toolbar]");
+    assert.match(toolbar.textContent, /共 25 筆選取/);
+    assert.equal(toolbar.querySelector("[popover]"), null);
+
+    await act(async () => root.render(renderPanel(AdminBulkActionBar, { selectedCount: 0 })));
+    assert.equal(toolbar.querySelector('button[popovertarget]').disabled, true);
+    assert.match(toolbar.textContent, /完成/);
   });
 });

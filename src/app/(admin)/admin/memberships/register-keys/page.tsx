@@ -5,9 +5,9 @@ import { RegisterKeyFilterBar } from "@/components/(admin)/admin/memberships/Reg
 import { RegisterKeyGenerateForm } from "@/components/(admin)/admin/memberships/RegisterKeyGenerateForm";
 import { RegisterKeyTable } from "@/components/(admin)/admin/memberships/RegisterKeyTable";
 import { PaginatedCollection } from "@/components/Pagination/PaginatedCollection";
+import { PaginationSummary } from "@/components/Pagination/PaginationSummary";
 import { listMembershipRegisterKeysQuerySchema } from "@/services/memberships/memberships.schema";
 import { membershipService } from "@/services/memberships/memberships.service";
-import { ButtonLink } from "@/components/ui/Button";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -41,22 +41,18 @@ async function MembershipRegisterKeysPage({ searchParams }: Props) {
         title="社員註冊序號管理"
         description="產生序號，供已完成入社流程的使用者建立社員資格。"
         actions={
-          <>
-            <ButtonLink href="/admin/memberships" variant="outline" aria-label="返回資格管理">
-              返回資格管理
-            </ButtonLink>
             <RegisterKeyGenerateForm
               academicYears={academicYears}
               defaultAcademicYearId={
                 academicYears.find((year) => year.is_current)?.id
               }
             />
-          </>
         }
       />
       <section className="space-y-3 px-4 pb-6 sm:px-6 lg:px-8">
         <RegisterKeyFilterBar academicYears={academicYears} query={query} />
         <PaginatedCollection
+          summary={null}
           className="space-y-3"
           page={page}
           pageSize={pageSize}
@@ -68,6 +64,7 @@ async function MembershipRegisterKeysPage({ searchParams }: Props) {
           paginationClassName="p-4"
         >
           <RegisterKeyTable
+            summary={<PaginationSummary page={page} pageSize={pageSize} total={registerKeys.total} totalPages={registerKeys.totalPages} />}
             key={JSON.stringify({ ...query, page, pageSize })}
             registerKeys={registerKeys.data}
             hasFilters={Boolean(

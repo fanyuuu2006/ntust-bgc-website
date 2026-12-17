@@ -1,7 +1,7 @@
 import "server-only";
 
 import { supabase } from "@/libs/supabase/server";
-import { isPostgrestRangeNotSatisfiable } from "@/repositories/shared/postgrest";
+import { isPostgrestRangeNotSatisfiable, readCountedRange } from "@/repositories/shared/postgrest";
 import { throwRepositoryError } from "@/repositories/shared/errors";
 import { buildPaginationResult, normalizePaginationOptions } from "@/repositories/shared/pagination";
 import type { PaginationQuery } from "@/repositories/shared/types";
@@ -28,7 +28,9 @@ export const announcementsRepository = {
     if (options.published !== undefined) query = query.eq("is_published", options.published);
     const search = options.search?.trim();
     if (search) query = query.or(`title.ilike.%${search.replace(/[%,()]/g, "")}%,content.ilike.%${search.replace(/[%,()]/g, "")}%`);
-    const { data, error, count } = await query.order(options.orderBy ?? "created_at", { ascending: options.orderDirection === "asc" }).range(from, to);
+    const { data, error, count } = await readCountedRange(query
+      .order(options.orderBy ?? "created_at", { ascending: options.orderDirection === "asc" })
+      .order("id", { ascending: true }), from, to);
     if (error) throwRepositoryError("取得管理公告失敗", error);
     return buildPaginationResult<Announcement>(data ?? [], count, page, pageSize);
   },

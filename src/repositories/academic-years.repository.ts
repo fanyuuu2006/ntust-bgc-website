@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { AcademicYear } from "@/types/database";
@@ -42,9 +43,8 @@ export const academicYearsRepository = {
     let query = supabase.from("academic_years").select("*", { count: "exact" });
     const search = options.search?.trim();
     if (search) query = query.or(buildIlikeSearch(["year"], search));
-    const { data, error, count } = await query
-      .order("year", { ascending: false })
-      .range(from, to);
+    const { data, error, count } = await readCountedRange(query
+      .order("year", { ascending: false }), from, to);
     if (error) throwRepositoryError("讀取學年度管理清單失敗", error);
     return buildPaginationResult<AcademicYear>(data ?? [], count, page, pageSize);
   },

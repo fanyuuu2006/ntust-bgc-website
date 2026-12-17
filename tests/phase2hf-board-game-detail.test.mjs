@@ -19,7 +19,7 @@ test("public board-game detail is an image-led page flow rather than a giant car
   );
 
   assert.equal((page.match(/<h1\b/g) ?? []).length, 1);
-  assert.match(page, /<Breadcrumbs[\s\S]*href: returnTo, label:/);
+  assert.match(page, /<Breadcrumbs[\s\S]*href: BOARD_GAME_LIST_PATH, label:/);
   assert.match(page, /mx-auto max-w-6xl/);
   assert.match(page, /lg:grid-cols-2/);
   assert.match(page, /aspect-4\/3/);

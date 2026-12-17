@@ -297,6 +297,9 @@ paths:
         "200": { description: Successful response }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Request origin could not be verified or the account lacks access }
+        "413": { description: Request body exceeds the accepted size }
+        "415": { description: Request must use application/json }
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/admin/board-games/suggests/{id}':
     patch:
@@ -315,6 +318,9 @@ paths:
         "200": { description: Successful response }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Request origin could not be verified or the account lacks access }
+        "413": { description: Request body exceeds the accepted size }
+        "415": { description: Request must use application/json }
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/admin/board-games/{id}':
     get:
@@ -466,6 +472,8 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   '/api/admin/event-templates/{id}':
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     get:
       operationId: get-event-template
       tags: [Admin]
@@ -634,6 +642,46 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/admin/exports/{domain}':
+    post:
+      operationId: post-admin-export
+      tags: [Admin]
+      summary: Download a resource export using independent conditions
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [users, memberships, officers, board-games, borrowings, event-attendance]
+      security:
+        - cookieSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, filters]
+              additionalProperties: false
+              properties:
+                format:
+                  type: string
+                  enum: [xlsx, csv, json]
+                filters:
+                  type: object
+                  description: "Domain filters only. Users use emailVerification. Memberships use academic_year_id and status. Officers use academicYearId. Board games use category, location and status. Borrowings use requestedFrom, requestedTo and status. Attendance requires eventId and accepts status."
+                  additionalProperties:
+                    type: string
+      responses:
+        "200": { description: "Download with its actual row count in X-Export-Row-Count" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Export denied }
+        "404": { description: Event not found for attendance export }
+        "409": { description: Data changed during export }
+        "415": { description: Request body must use JSON }
+        "422": { description: "Export row limit, search limit, or file size limit exceeded" }
+        "500": { $ref: "#/components/responses/ServerError" }
     get:
       operationId: get-37
       tags: [Admin]
@@ -644,12 +692,23 @@ paths:
           required: true
           schema:
             type: string
+            enum: [users, memberships, officers, board-games, borrowings, event-attendance]
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [xlsx, csv, json]
       security:
         - cookieSession: []
       responses:
-        "200": { description: Successful response }
+        "200": { description: Download containing all matching rows within the export limits }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: Export denied }
+        "404": { description: Event not found for attendance export }
+        "409": { description: Data changed during export }
+        "422": { description: "Export row limit, search limit, or file size limit exceeded" }
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/admin/members/register-keys':
     get:
@@ -1229,6 +1288,7 @@ paths:
       operationId: get-75
       tags: [Public]
       summary: GET /api/events
+      security: []
       parameters:
         - name: from
           in: query
@@ -1247,6 +1307,7 @@ paths:
       operationId: get-76
       tags: [Public]
       summary: GET /api/events/{id}
+      security: []
       parameters:
         - name: id
           in: path
@@ -1280,13 +1341,9 @@ paths:
       operationId: get-78
       tags: [Public]
       summary: GET /api/health
-      security:
-        - cookieSession: []
+      security: []
       responses:
-        "200": { description: Successful response }
-        "400": { $ref: "#/components/responses/BadRequest" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "500": { $ref: "#/components/responses/ServerError" }
+        "200": { description: Health report includes database OK or error status }
   '/api/memberships/activate':
     post:
       operationId: post-79
@@ -1301,7 +1358,7 @@ paths:
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/support/manage':
     get:
-      operationId: get-78
+      operationId: list-support-records
       tags: [User]
       summary: GET /api/support/manage
       security:
@@ -1312,7 +1369,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "500": { $ref: "#/components/responses/ServerError" }
     post:
-      operationId: post-79
+      operationId: create-support-record
       tags: [User]
       summary: POST /api/support/manage
       security:
@@ -1466,6 +1523,7 @@ paths:
         "500": { $ref: "#/components/responses/ServerError" }
   '/api/admin/event-series':
     post:
+      operationId: create-event-series
       summary: POST /api/admin/event-series
       security: [{ cookieSession: [] }]
       responses:
@@ -1475,6 +1533,7 @@ paths:
         '403': { description: Admin access required }
   '/api/admin/event-series/{id}':
     get:
+      operationId: get-event-series
       summary: GET /api/admin/event-series/{id}
       security: [{ cookieSession: [] }]
       parameters:
@@ -1508,6 +1567,11 @@ components:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     Unauthorized:
       description: Authentication required
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Resource not found
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

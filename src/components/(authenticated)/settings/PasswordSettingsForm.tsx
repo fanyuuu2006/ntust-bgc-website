@@ -102,7 +102,7 @@ export function PasswordSettingsForm() {
         變更密碼
       </h3>
 
-      <form
+      <form method="post"
         onSubmit={handleSubmit}
         noValidate
         aria-busy={isLoading || undefined}

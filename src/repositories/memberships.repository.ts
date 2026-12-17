@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import type { Membership, MembershipStatus, MembershipType } from "@/types/database";
@@ -85,12 +86,12 @@ export const membershipsRepository = {
       query = query.in("user_id", options.userIds);
     }
 
-    const { data, error, count } = await query
+    const { data, error, count } = await readCountedRange(query
       .order(orderBy, {
         ascending: orderDirection === "asc",
         nullsFirst: false,
       })
-      .range(from, to);
+      .order("id", { ascending: true }), from, to);
 
     if (error) {
       throwRepositoryError("查詢社員資格列表失敗", error);
@@ -123,9 +124,9 @@ export const membershipsRepository = {
       query = query.eq("status", options.status);
     }
 
-    const { data, error, count } = await query
+    const { data, error, count } = await readCountedRange(query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true }), from, to);
 
     if (error) {
       throwRepositoryError("查詢使用者社員資格失敗", error);

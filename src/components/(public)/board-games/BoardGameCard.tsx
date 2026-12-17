@@ -68,9 +68,7 @@ export function BoardGameCard({
           </span>
         </div>
 
-        <div className="mt-2 min-h-5 min-w-0">
-          <BoardGameRatingMetadata stats={boardGame.stats} />
-        </div>
+        <BoardGameRatingMetadata stats={boardGame.stats} className="mt-2" />
 
         {showAction ? (
           <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-(--interactive-primary)">

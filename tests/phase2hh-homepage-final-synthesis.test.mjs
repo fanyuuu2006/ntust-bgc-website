@@ -97,17 +97,9 @@ test("homepage keeps hero immediate and streams isolated server sections", async
   );
 });
 
-test("homepage section headers stack their full-route links on narrow screens", async () => {
-  const [, , shared] = await Promise.all([
-    readSource(
-      "src/components/(public)/home/LatestAnnouncementsSection.tsx",
-    ),
-    readSource("src/components/(public)/home/PopularBoardGamesSection.tsx"),
-    readSource("src/components/(public)/home/HomeSection.tsx"),
-  ]);
+test("homepage section headers reserve stacking for sections with descriptive copy", async () => {
+  const shared = await readSource("src/components/(public)/home/HomeSection.tsx");
 
-  for (const section of [shared]) {
-    assert.match(section, /flex flex-col items-start/);
-    assert.match(section, /sm:flex-row/);
-  }
+  assert.match(shared, /description \? "flex-col items-start sm:flex-row/);
+  assert.match(shared, /: "flex-wrap items-center justify-between"/);
 });

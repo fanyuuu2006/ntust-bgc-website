@@ -26,6 +26,7 @@ import {
   parseTaipeiDateTimeLocal,
 } from "@/utils/date";
 import { EventStatusBadge } from "./EventStatusBadge";
+import { Badge } from "@/components/ui/Badge";
 import { EventMoreMenu } from "./EventMoreMenu";
 import { useToast } from "@/contexts/ToastContext";
 
@@ -168,8 +169,8 @@ export function EventRecords({ events, attendedCounts, hasQuery = false, returnT
 
   return (
     <>
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[720px]">
+      <AdminListSection scrollLabel="活動資料表捲動區" className="hidden lg:block">
+        <Table aria-label="活動" className="min-w-[720px]">
           <TableHeader>
             <TableRow>
               <TableHead>活動</TableHead>
@@ -185,7 +186,7 @@ export function EventRecords({ events, attendedCounts, hasQuery = false, returnT
               <TableRow key={event.id}>
                 <TableCell className="min-w-64">
                   <Link className="wrap-anywhere font-medium hover:underline" href={buildAdminReturnHref(`/admin/events/${event.id}`, returnTo, "/admin/events")}>
-                    {event.name}
+                    <span className="inline-flex flex-wrap items-center gap-2">{event.name}{event.series_id ? <Badge tone="info">系列</Badge> : null}</span>
                   </Link>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{formatAdminDateTime(event.start_time)}</TableCell>
@@ -209,7 +210,7 @@ export function EventRecords({ events, attendedCounts, hasQuery = false, returnT
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <Link className="block wrap-anywhere font-semibold" href={buildAdminReturnHref(`/admin/events/${event.id}`, returnTo, "/admin/events")}>
-                  {event.name}
+                  <span className="inline-flex flex-wrap items-center gap-2">{event.name}{event.series_id ? <Badge tone="info">系列</Badge> : null}</span>
                 </Link>
                 <p className="text-sm text-(--muted)">
                   {formatAdminDateTime(event.start_time)} 至 {formatAdminDateTime(event.end_time)}

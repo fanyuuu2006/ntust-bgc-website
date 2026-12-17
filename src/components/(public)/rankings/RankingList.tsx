@@ -9,6 +9,7 @@ export type RankingDisplayItem = {
   href?: string;
   accessibleLabel?: string;
   media?: React.ReactNode;
+  mediaKind?: "avatar";
   title: React.ReactNode;
   titleClassName?: string;
   titleClampClassName?: string;
@@ -20,47 +21,37 @@ export type RankingDisplayItem = {
 };
 
 export function RankingPosition({ rank }: { rank: number }) {
-  const podiumColor =
-    rank === 1
-      ? "var(--status-warning)"
-      : rank === 2
-        ? "color-mix(in oklab, var(--text-primary) 62%, var(--surface-default))"
-        : rank === 3
-          ? "color-mix(in oklab, var(--status-warning) 65%, var(--status-danger))"
-          : undefined;
-
   return (
     <span
+      role="img"
       aria-label={`第 ${rank} 名`}
       className="inline-flex size-8 shrink-0 items-center justify-center text-sm font-bold tabular-nums text-(--text-secondary)"
-      style={podiumColor ? { color: podiumColor } : undefined}
     >
-      {rank <= 3 ? <RankMedal rank={rank as 1 | 2 | 3} /> : rank}
-      {rank <= 3 ? <span className="sr-only">第 {rank} 名</span> : null}
+      {rank === 1 || rank === 2 || rank === 3 ? <RankMedal rank={rank} /> : rank}
     </span>
   );
 }
 
+const MEDAL_COLORS = {
+  1: { face: "#f4cb62", edge: "#8d671d" },
+  2: { face: "#ccd6e1", edge: "#64748b" },
+  3: { face: "#db9e75", edge: "#995f38" },
+} as const;
+
 function RankMedal({ rank }: { rank: 1 | 2 | 3 }) {
-  const fill =
-    rank === 1
-      ? "var(--status-warning)"
-      : rank === 2
-        ? "var(--text-secondary)"
-        : "#B87945";
+  const { face, edge } = MEDAL_COLORS[rank];
   return (
     <svg aria-hidden="true" viewBox="0 0 32 34" className="size-8 shrink-0">
       <path
         d="M9 2h5l2 8-4 3-5-7zM23 2h-5l-2 8 4 3 5-7z"
-        fill={fill}
-        opacity=".9"
+        fill={edge}
       />
       <circle
         cx="16"
         cy="21"
         r="10"
-        fill={fill}
-        stroke="currentColor"
+        fill={face}
+        stroke={edge}
         strokeWidth="1.5"
       />
       <text
@@ -69,7 +60,7 @@ function RankMedal({ rank }: { rank: 1 | 2 | 3 }) {
         textAnchor="middle"
         fontSize="11"
         fontWeight="700"
-        fill="var(--surface-default)"
+        fill="#202939"
       >
         {rank}
       </text>
@@ -111,9 +102,11 @@ export function RankingList({
           key={item.key}
           className={cn(
             "grid min-w-0 items-center gap-3 py-3.5 sm:gap-4",
-            item.media
-              ? "grid-cols-[2.5rem_3.5rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_4rem_minmax(0,1fr)]"
-              : "grid-cols-[2.5rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)]",
+            item.mediaKind === "avatar"
+              ? "grid-cols-[2.5rem_2.5rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_2.5rem_minmax(0,1fr)]"
+              : item.media
+                ? "grid-cols-[2.5rem_3.5rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_4rem_minmax(0,1fr)]"
+                : "grid-cols-[2.5rem_minmax(0,1fr)] sm:grid-cols-[2.75rem_minmax(0,1fr)]",
           )}
         >
           <RankingPosition rank={item.rank} />

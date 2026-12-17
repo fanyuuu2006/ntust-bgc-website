@@ -27,7 +27,7 @@ test("theme helpers validate all three preferences and resolve system safely", (
 test("initialization script runs before body content and applies a validated resolved theme", async () => {
   const { THEME_INITIALIZATION_SCRIPT } = load("src/libs/theme.ts");
   const layout = await readSource("src/app/layout.tsx");
-  assert.match(layout, /strategy="beforeInteractive"/);
+  assert.match(layout, /<head>\s*<script id="theme-initialization" dangerouslySetInnerHTML=\{\{ __html: THEME_INITIALIZATION_SCRIPT \}\} \/>\s*<\/head>/);
   assert.match(layout, /suppressHydrationWarning/);
   assert.match(layout, /THEME_INITIALIZATION_SCRIPT/);
 

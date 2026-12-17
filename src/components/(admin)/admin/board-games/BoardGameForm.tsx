@@ -140,7 +140,9 @@ export function BoardGameForm({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
   const removingRef = useRef(false);
-  const returnHref = getAdminReturnPath(returnTo, "/admin/board-games");
+  const returnHref = getAdminReturnPath(returnTo, "/admin/board-games/borrowings") === returnTo
+    ? returnTo
+    : getAdminReturnPath(returnTo, "/admin/board-games");
   const [values, setValues] = useState<BoardGameFormValues>(() =>
     buildInitialValues(initialValues),
   );

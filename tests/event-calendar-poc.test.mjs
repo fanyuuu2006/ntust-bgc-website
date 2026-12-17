@@ -33,26 +33,26 @@ test("Calendar PoC includes month, list, and cancelled-state presentation", asyn
 test("Calendar details use schema-aligned optional fields and neutral black presentation", async () => {
   const text = await source();
   const fixture = await readFile(new URL("../src/components/(admin)/admin/events/calendar-poc-fixtures.ts", import.meta.url), "utf8");
-  const css = await readFile(new URL("../src/components/(admin)/admin/events/event-calendar-poc.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/components/calendar/calendar.css", import.meta.url), "utf8");
   assert.match(fixture, /color: "black"/);
   assert.match(text, /EventDetailsContent/);
   assert.match(fixture, /checkInOpensAt/);
   assert.doesNotMatch(text, /location:/);
-  assert.match(css, /event-calendar-event-chip-black/);
-  assert.match(css, /event-calendar-event-indicator-black/);
+  assert.match(css, /event-calendar-marker-black/);
 });
 
-test("Calendar presentation keeps mobile events textual and date states distinct", async () => {
+test("Calendar presentation preserves compact markers and distinct date states", async () => {
   const text = await source();
-  const css = await readFile(new URL("../src/components/(admin)/admin/events/event-calendar-poc.css", import.meta.url), "utf8");
-  const sharedCss = await readFile(new URL("../src/components/calendar/calendar.css", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/components/calendar/calendar.css", import.meta.url), "utf8");
+  assert.match(text, /import "\.\/calendar\.css"/);
   assert.match(text, /aria-current=\{isToday \? "date"/);
   assert.match(text, /event-calendar-month-cell-selected/);
   assert.match(css, /event-calendar-month-grid/);
   assert.match(css, /event-calendar-month-event-indicator/);
   assert.doesNotMatch(css, /fc-daygrid/);
-  assert.match(sharedCss, /event-calendar-event-chip \{ display:none; \}/);
-  assert.doesNotMatch(sharedCss, /event-calendar-month-event-list \{ display:flex;[^}]*max-height/);
+  assert.match(css, /event-calendar-event-label \{ display:none; \}/);
+  assert.match(css, /@container \(width < 5rem\)/);
+  assert.doesNotMatch(css, /event-calendar-month-event-list \{ display:flex;[^}]*max-height/);
 });
 
 test("FullCalendar PoC uses an external toolbar and selected-day presentation", async () => {
@@ -66,11 +66,14 @@ test("FullCalendar PoC uses an external toolbar and selected-day presentation", 
   assert.match(text, /活動詳情/);
 });
 
-test("List and selected-day agenda share one keyboard-accessible event card", async () => {
+test("List and selected-day agenda use the same event rows and lightweight empty messages", async () => {
   const text = await source();
   const cardUsages = text.match(/<PocEventCard/g) ?? [];
   assert.match(text, /function PocEventCard/);
-  assert.equal(cardUsages.length, 2);
+  assert.equal(cardUsages.length, 1);
+  assert.equal((text.match(/<PocEventList/g) ?? []).length, 2);
+  assert.match(text, /當日無活動/);
+  assert.doesNotMatch(text, /event-calendar-empty-day/);
   assert.match(text, /event-calendar-event-card-title/);
   assert.doesNotMatch(text, /function EventSummary/);
 });
@@ -103,10 +106,15 @@ test("date filtering uses Taipei half-open day overlap semantics", async () => {
 });
 
 test("calendar API range follows the visible grid and keeps list semantics separate", async () => {
-  const moduleUrl = new URL("../src/components/calendar/calendar-utils.ts", import.meta.url).href;
-  const output = execFileSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `const m = await import(${JSON.stringify(moduleUrl)}); console.log(JSON.stringify([m.getPocCalendarViewRange("2026-10-01"), m.getPocCalendarViewRange("2026-02-01"), m.getPocCalendarViewRange("2027-01-01")]));`], { encoding: "utf8" }).trim();
-  const [october, february, january] = JSON.parse(output.split("\n").at(-1));
-  assert.deepEqual(october, { from: "2026-09-27T00:00:00+08:00", to: "2026-11-01T00:00:00+08:00" });
-  assert.deepEqual(february, { from: "2026-02-01T00:00:00+08:00", to: "2026-03-01T00:00:00+08:00" });
-  assert.deepEqual(january, { from: "2026-12-27T00:00:00+08:00", to: "2027-02-07T00:00:00+08:00" });
+  const { load } = await import("./helpers/load-app-module.mjs");
+  const { getPocCalendarViewRange, formatPocTimeRange, getEventsForDate } = load("src/components/calendar/calendar-utils.ts");
+  assert.deepEqual(getPocCalendarViewRange("2026-10-01"), { from: "2026-09-26T16:00:00.000Z", to: "2026-10-31T16:00:00.000Z" });
+  assert.deepEqual(getPocCalendarViewRange("2026-02-01"), { from: "2026-01-31T16:00:00.000Z", to: "2026-02-28T16:00:00.000Z" });
+  assert.deepEqual(getPocCalendarViewRange("2027-01-01"), { from: "2026-12-26T16:00:00.000Z", to: "2027-02-06T16:00:00.000Z" });
+  const overnight = { id: "overnight", start: "2026-12-31T15:30:00Z", end: "2027-01-01T01:00:00+08:00" };
+  assert.equal(formatPocTimeRange(overnight), "2026/12/31 23:30 → 2027/01/01 01:00");
+  assert.equal(formatPocTimeRange(overnight, { startDateShown: true }), "23:30 → 2027/01/01 01:00");
+  assert.equal(formatPocTimeRange({ start: "2026-12-31T16:15:00Z" }), "00:15");
+  assert.equal(getEventsForDate([overnight], "2027-01-01").length, 1);
+  assert.equal(getEventsForDate([overnight], "2027-01-02").length, 0);
 });

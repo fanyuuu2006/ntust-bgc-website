@@ -4,8 +4,9 @@ import writeXlsxFile, { type SheetData } from "write-excel-file/node";
 import { z } from "zod";
 import type { ExportDocument, ExportFormat, ExportPrimitive } from "./types";
 
-/** Matches the reviewed PostgREST max_rows setting; prevents silent server truncation. */
-export const ADMIN_EXPORT_ROW_LIMIT = 1_000;
+/** Row and response budgets are independent of the PostgREST page ceiling. */
+export const ADMIN_EXPORT_ROW_LIMIT = 5_000;
+export const ADMIN_EXPORT_BYTE_LIMIT = 4_000_000;
 export const exportFormatSchema = z.enum(["csv", "xlsx", "json"]);
 
 export class ExportRowLimitExceededError extends Error {
@@ -15,16 +16,27 @@ export class ExportRowLimitExceededError extends Error {
   }
 }
 
+export class ExportChangedError extends Error {
+  constructor() {
+    super("匯出期間資料已變更，請重新下載。");
+    this.name = "ExportChangedError";
+  }
+}
+
+export class ExportFileLimitExceededError extends Error {
+  constructor() {
+    super("匯出檔案過大，請縮小篩選範圍後再試一次。");
+    this.name = "ExportFileLimitExceededError";
+  }
+}
+
 const DANGEROUS_SPREADSHEET_PREFIX = /^[\u0000-\u0020]*[=+\-@]/;
 
 export function neutralizeSpreadsheetFormula(value: string): string {
   return DANGEROUS_SPREADSHEET_PREFIX.test(value) ? `'${value}` : value;
 }
 
-function formatTaipeiInstant(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  const parts = new Intl.DateTimeFormat("en-CA", {
+const taipeiDateTime = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Taipei",
     year: "numeric",
     month: "2-digit",
@@ -33,7 +45,12 @@ function formatTaipeiInstant(value: string): string {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(date).reduce<Record<string, string>>((result, part) => {
+});
+
+function formatTaipeiInstant(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const parts = taipeiDateTime.formatToParts(date).reduce<Record<string, string>>((result, part) => {
     result[part.type] = part.value;
     return result;
   }, {});
@@ -90,7 +107,7 @@ export function serializeJson<Row extends Record<string, ExportPrimitive>>(
     domain: document.domain,
     filters: document.filters,
     count: document.rows.length,
-    data: document.rows,
+    data: document.rows.map((row) => Object.fromEntries(document.columns.map(({ key }) => [key, row[key]]))),
   }, null, 2), "utf8");
 }
 
@@ -107,6 +124,7 @@ export async function createExportResponse<Row extends Record<string, ExportPrim
   const body = format === "csv" ? serializeCsv(document)
     : format === "xlsx" ? await serializeXlsx(document)
       : serializeJson(document);
+  if (body.byteLength > ADMIN_EXPORT_BYTE_LIMIT) throw new ExportFileLimitExceededError();
   const contentType = format === "csv" ? "text/csv; charset=utf-8"
     : format === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       : "application/json; charset=utf-8";
@@ -116,6 +134,7 @@ export async function createExportResponse<Row extends Record<string, ExportPrim
       "Content-Disposition": `attachment; filename="${filename}"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      "X-Export-Row-Count": String(document.rows.length),
     },
   });
 }

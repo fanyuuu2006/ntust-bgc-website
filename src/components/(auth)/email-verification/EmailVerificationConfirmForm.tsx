@@ -4,13 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/Button";
 
-type EmailVerificationConfirmFormProps = {
-  token: string;
-};
-
-export function EmailVerificationConfirmForm({
-  token,
-}: EmailVerificationConfirmFormProps) {
+export function EmailVerificationConfirmForm() {
   const [isPending, setIsPending] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,7 +22,6 @@ export function EmailVerificationConfirmForm({
       method="post"
       onSubmit={handleSubmit}
     >
-      <input type="hidden" name="token" value={token} />
       <Button
         type="submit"
         variant="primary"

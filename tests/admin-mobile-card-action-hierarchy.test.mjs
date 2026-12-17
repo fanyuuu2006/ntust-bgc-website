@@ -5,7 +5,7 @@ import test from "node:test";
 const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-test("bulk-enabled mobile cards separate data from row actions and hide them in selection mode", async () => {
+test("bulk-enabled mobile cards keep their action area and replace its interaction in selection mode", async () => {
   const sources = await Promise.all([
     read("src/components/(admin)/admin/board-games/BoardGameTable.tsx"),
     read("src/components/(admin)/admin/memberships/MembershipRecords.tsx"),
@@ -14,15 +14,19 @@ test("bulk-enabled mobile cards separate data from row actions and hide them in 
     read("src/components/(admin)/admin/purchase-suggestions/PurchaseSuggestionList.tsx"),
   ]);
 
+  const actionArea = await read("src/components/(admin)/admin/AdminCardSelectionActions.tsx");
+  assert.match(actionArea, /inert=\{active\}/);
+  assert.match(actionArea, /active \? "invisible"/);
+  assert.match(actionArea, /absolute inset-0/);
   for (const source of sources) {
-    assert.match(source, /!mobileBulkMode \? [\s\S]*border-t border-\(--border-muted\) pt-3/);
+    assert.match(source, /<AdminCardSelectionActions\b[\s\S]*?active=\{mobileBulkMode\}/);
   }
 
-  assert.match(sources[0], /!mobileBulkMode \? \([\s\S]*<BoardGameRowActions/);
-  assert.match(sources[1], /!mobileBulkMode \? <div[\s\S]*<MembershipRowActions/);
-  assert.match(sources[2], /!mobileBulkMode \? \([\s\S]*<RegisterKeyActions/);
-  assert.match(sources[3], /!mobileBulkMode \? <div[\s\S]*<AttendanceRowActions/);
-  assert.match(sources[4], /!mobileBulkMode \? <div[\s\S]*<PurchaseSuggestionActions/);
+  assert.match(sources[0], /<AdminCardSelectionActions[\s\S]*<BoardGameRowActions/);
+  assert.match(sources[1], /<AdminCardSelectionActions[\s\S]*<MembershipRowActions/);
+  assert.match(sources[2], /<AdminCardSelectionActions[\s\S]*<RegisterKeyActions/);
+  assert.match(sources[3], /<AdminCardSelectionActions[\s\S]*<AttendanceRowActions/);
+  assert.match(sources[4], /<AdminCardSelectionActions[\s\S]*<PurchaseSuggestionActions/);
 });
 
 test("desktop row actions remain present for all five collections", async () => {

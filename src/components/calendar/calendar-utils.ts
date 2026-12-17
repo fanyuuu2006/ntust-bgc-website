@@ -1,4 +1,6 @@
-﻿export type PocCalendarEvent = {
+﻿import { addDaysToDateOnly, formatTaipeiDateTimeLocal, getTaipeiDateOnlyInstantRange } from "@/utils/date";
+
+export type PocCalendarEvent = {
   id: string;
   title: string;
   start: string;
@@ -15,8 +17,9 @@
 };
 
 export function getEventsForDate(events: PocCalendarEvent[], date: string) {
-  const dayStart = new Date(`${date}T00:00:00+08:00`);
-  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+  const { from, to } = getCalendarInstantRange(date, date);
+  const dayStart = new Date(from);
+  const dayEnd = new Date(to);
 
   return events.filter((event) => {
     const start = new Date(event.start);
@@ -27,25 +30,26 @@ export function getEventsForDate(events: PocCalendarEvent[], date: string) {
 
 /** 依目前月份篩選並以開始時間排序，供 List View 與未來 API Adapter 共用。 */
 export function getEventsForMonth(events: PocCalendarEvent[], month: string) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const monthStart = new Date(Date.UTC(year, monthNumber - 1, 1, -8));
-  const nextMonthStart = new Date(Date.UTC(year, monthNumber, 1, -8));
+  const { from, to } = getPocMonthRange(month);
+  const monthStart = new Date(from);
+  const nextMonthStart = new Date(to);
   return events
     .filter((event) => {
       const start = new Date(event.start);
       const end = event.end ? new Date(event.end) : new Date(start.getTime() + 1);
       return start < nextMonthStart && end > monthStart;
     })
-    .sort((a, b) => a.start.localeCompare(b.start));
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 
-export function formatPocTimeRange(event: PocCalendarEvent) {
-  const startDate = event.start.slice(0, 10);
-  const start = event.start.slice(11, 16);
-  const endDate = event.end?.slice(0, 10);
-  const end = event.end?.slice(11, 16);
+/** 活動清單已另列開始日期時，跨日區間仍保留結束日期。 */
+export function formatPocTimeRange(event: PocCalendarEvent, { startDateShown = false } = {}) {
+  const [startDate, start] = formatTaipeiDateTimeLocal(new Date(event.start)).split("T");
+  const [endDate, end] = event.end ? formatTaipeiDateTimeLocal(new Date(event.end)).split("T") : [];
   if (endDate && endDate !== startDate) {
-    return `${startDate.slice(5).replace("-", "/")} ${start} → ${endDate.slice(5).replace("-", "/")} ${end}`;
+    const firstPart = startDate.slice(0, 4) === endDate.slice(0, 4) ? 5 : 0;
+    const startLabel = startDateShown ? start : `${startDate.slice(firstPart).replaceAll("-", "/")} ${start}`;
+    return `${startLabel} → ${endDate.slice(firstPart).replaceAll("-", "/")} ${end}`;
   }
   return end ? `${start}\u2013${end}` : start;
 }
@@ -59,7 +63,7 @@ export function formatPocSelectedDate(date: string) {
 }
 
 export function formatPocDateInput(date: Date) {
-  return new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return formatTaipeiDateTimeLocal(date).slice(0, 10);
 }
 
 export function addPocMonths(month: string, offset: number) {
@@ -71,7 +75,7 @@ export function addPocMonths(month: string, offset: number) {
 export function getPocMonthRange(month: string) {
   const normalized = `${month.slice(0, 7)}-01`;
   const next = addPocMonths(normalized, 1);
-  return { from: `${normalized}T00:00:00+08:00`, to: `${next}T00:00:00+08:00` };
+  return getCalendarInstantRange(normalized, addDaysToDateOnly(next, -1));
 }
 
 /** API 查詢範圍與月曆實際渲染的完整週區間一致，包含前後月份的可見日期。 */
@@ -80,12 +84,12 @@ export function getPocCalendarViewRange(month: string) {
   const first = days[0]?.date;
   const last = days.at(-1)?.date;
   if (!first || !last) return getPocMonthRange(month);
-  const nextDay = new Date(`${last}T00:00:00+08:00`);
-  nextDay.setTime(nextDay.getTime() + 24 * 60 * 60 * 1000);
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(nextDay);
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  const to = `${values.year}-${values.month}-${values.day}`;
-  return { from: `${first}T00:00:00+08:00`, to: `${to}T00:00:00+08:00` };
+  return getCalendarInstantRange(first, last);
+}
+
+function getCalendarInstantRange(first: string, last: string) {
+  const { startInclusive: from, endExclusive: to } = getTaipeiDateOnlyInstantRange(first, last);
+  return { from, to };
 }
 
 export function getPocMonthDays(month: string) {

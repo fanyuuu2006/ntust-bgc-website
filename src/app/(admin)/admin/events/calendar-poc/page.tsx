@@ -25,7 +25,9 @@ export default function EventCalendarPocPage() {
           </Button>
         }
       />
-      <EventCalendarPoc />
+      <div className="px-4 pb-6 sm:px-6 lg:px-8">
+        <EventCalendarPoc />
+      </div>
     </>
   );
 }

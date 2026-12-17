@@ -13,12 +13,12 @@ import type { OfficerPositionWithAcademicYear } from "./officer-positions.types"
 import { OfficerAcademicYearNotFoundError, OfficerInputError, OfficerPositionNotFoundError, OfficerUserNotFoundError } from "./officer-positions.errors";
 
 export const officerPositionsService = {
-  listForAdmin: async (options: FindManyOfficerPositionsOptions = {}) => {
+  listForAdmin: async (options: FindManyOfficerPositionsOptions = {}, requireCompleteSearch = false) => {
     const keyword = options.search?.trim();
     const matchedUserIds = keyword
       ? [...new Set((await Promise.all([
-          usersRepository.findIdsBySearch(keyword),
-          userProfilesRepository.findUserIdsBySearch(keyword),
+          usersRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(keyword, requireCompleteSearch),
         ])).flat())]
       : undefined;
     const result = await officerPositionsRepository.findMany({

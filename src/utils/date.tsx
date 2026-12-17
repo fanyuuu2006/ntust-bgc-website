@@ -4,16 +4,18 @@ const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 type DateTimeParts = Record<string, string>;
 
-function getDateTimeParts(date: Date, timeZone = CLUB_TIME_ZONE): DateTimeParts {
-  return new Intl.DateTimeFormat("en-CA", {
+const taipeiDateTimeFormatter = new Intl.DateTimeFormat("en-CA", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-    timeZone,
-  })
+    timeZone: CLUB_TIME_ZONE,
+});
+
+function getDateTimeParts(date: Date): DateTimeParts {
+  return taipeiDateTimeFormatter
     .formatToParts(date)
     .reduce<DateTimeParts>(
       (result, part) => ({ ...result, [part.type]: part.value }),
@@ -40,6 +42,7 @@ export function parseTaipeiDateTimeLocal(value: string): string | null {
   if (!match) return null;
 
   const [, year, month, day, hour, minute] = match;
+  if (!isValidDateOnly(`${year}-${month}-${day}`) || Number(hour) > 23 || Number(minute) > 59) return null;
   const wallTimeAsUtc = Date.UTC(
     Number(year),
     Number(month) - 1,

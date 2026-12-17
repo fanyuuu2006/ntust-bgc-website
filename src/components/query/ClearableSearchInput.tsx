@@ -21,6 +21,8 @@ type ClearableSearchInputProps = {
   disabled?: boolean;
   required?: boolean;
   maxLength?: number;
+  pattern?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   role?: React.AriaRole;
   "aria-label"?: string;
@@ -51,6 +53,8 @@ function ClearableSearchInputControl({
   disabled,
   required,
   maxLength,
+  pattern,
+  inputMode,
   onKeyDown,
   role,
   "aria-label": ariaLabel,
@@ -78,7 +82,7 @@ function ClearableSearchInputControl({
       <Input
         type="search"
         autoComplete="off"
-        name={hasValue ? name : undefined}
+        name={name}
         id={id}
         value={value}
         onInput={(event) => updateValue(event.currentTarget.value)}
@@ -86,6 +90,8 @@ function ClearableSearchInputControl({
         disabled={disabled}
         required={required}
         maxLength={maxLength}
+        pattern={pattern}
+        inputMode={inputMode}
         placeholder={placeholder}
         aria-label={ariaLabel}
         role={role}
@@ -93,7 +99,7 @@ function ClearableSearchInputControl({
         aria-controls={ariaControls}
         aria-autocomplete={ariaAutocomplete}
         aria-activedescendant={ariaActiveDescendant}
-        className={cn("pl-9", hasValue && "pr-10", inputClassName)}
+        className={cn("pl-9", hasValue && "pr-11", inputClassName)}
       />
       {hasValue && (
         <button
@@ -105,7 +111,7 @@ function ClearableSearchInputControl({
             onClear?.();
             if (!onClear && clearHref) router.replace(clearHref);
           }}
-          className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-(--text-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
+          className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-lg text-(--text-muted) transition-colors hover:bg-(--surface-subtle) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
         >
           <X aria-hidden="true" className="size-4" />
         </button>

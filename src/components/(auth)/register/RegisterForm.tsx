@@ -245,11 +245,12 @@ export const RegisterForm = ({ className, ...rest }: RegisterFormProps) => {
 
   return (
     <form
+      {...rest}
+      method="post"
       onSubmit={handleSubmit}
       noValidate
       aria-busy={isLoading || undefined}
       className={cn("flex flex-col gap-6", className)}
-      {...rest}
     >
       <div className="flex flex-col gap-4">
         {fields.map((field) => (

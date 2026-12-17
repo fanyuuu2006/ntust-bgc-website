@@ -27,7 +27,7 @@ test("attendance list composes searched user and profile identities in server ba
     readSource("src/repositories/event-attendances.repository.ts"),
   ]);
 
-  assert.match(service, /listAttendancesForAdmin: async \(eventId: string, options/);
+  assert.match(service, /listAttendancesForAdmin: async \(\s*eventId: string,\s*options/);
   assert.match(service, /usersRepository\.findIdsBySearch/);
   assert.match(service, /userProfilesRepository\.findUserIdsBySearch/);
   assert.match(service, /usersRepository\.findManyByIds\(userIds\)/);

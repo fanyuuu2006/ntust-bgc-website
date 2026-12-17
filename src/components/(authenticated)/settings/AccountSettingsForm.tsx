@@ -116,7 +116,7 @@ export function AccountSettingsForm({
         <AvatarSettingsSection user={user} />
       </div>
 
-      <form
+      <form method="post"
         onSubmit={handleSubmit}
         noValidate
         aria-busy={isLoading || undefined}

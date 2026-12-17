@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import {
   Calendar,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +10,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/Modal";
 import { CalendarSurface } from "@/components/calendar/CalendarSurface";
+import { useHydrated } from "@/hooks/useHydrated";
 import { EventDetailsContent } from "./EventDetailsContent";
 import {
   addPocMonths,
@@ -26,6 +26,7 @@ import {
 } from "./calendar-utils";
 import { getTaiwanHoliday, type CalendarHoliday } from "./calendar-holidays";
 import { isCalendarColor } from "@/utils/calendar-color";
+import { addDaysToDateOnly, isValidDateOnly } from "@/utils/date";
 import "./calendar.css";
 // CalendarSurface supplies the shared event-calendar-layout shell used by PublicEventCalendar.
 function eventTone(event: PocCalendarEvent) {
@@ -45,15 +46,19 @@ function eventColorClass(event: PocCalendarEvent, prefix: string) {
 function PocEventCard({
   event,
   onOpen,
+  disabled,
 }: {
   event: PocCalendarEvent;
   onOpen: (event: PocCalendarEvent) => void;
+  disabled: boolean;
 }) {
   return (
     <button
       type="button"
+      disabled={disabled}
       className={`event-calendar-event-card ${eventColorClass(event, "event-calendar-event-card")}${event.cancelled ? " event-calendar-event-card-cancelled" : ""}`}
       style={eventStyle(event)}
+      aria-haspopup="dialog"
       aria-label={`${event.title}，${formatPocTimeRange(event)}${event.cancelled ? "，已取消" : ""}${event.publicationStatus === "draft" ? "，草稿" : ""}，查看詳情`}
       onClick={() => onOpen(event)}
     >
@@ -68,37 +73,85 @@ function PocEventCard({
         </span>
       </span>
       <span className="event-calendar-event-card-time">{formatPocTimeRange(event)}</span>
-      <span className="event-calendar-event-card-action">查看詳情</span>
+      <ChevronRight aria-hidden="true" className="event-calendar-event-card-action" />
     </button>
   );
 }
+
+function PocEventList({ events, onOpen, disabled }: { events: PocCalendarEvent[]; onOpen: (event: PocCalendarEvent) => void; disabled: boolean }) {
+  return (
+    <ul className="event-calendar-event-list">
+      {events.map((event) => (
+        <li key={event.id}><PocEventCard event={event} onOpen={onOpen} disabled={disabled} /></li>
+      ))}
+    </ul>
+  );
+}
+
+function CalendarDayEvents({ events }: { events: PocCalendarEvent[] }) {
+  if (!events.length) return null;
+  const previews = events.slice(0, 2);
+  const remaining = events.length - previews.length;
+
+  return (
+    <span className="event-calendar-month-event-list" aria-hidden="true">
+      <span className="event-calendar-event-previews">
+        {previews.map((event) => (
+          <span
+            key={event.id}
+            className={`event-calendar-event-chip ${eventColorClass(event, "event-calendar-marker")}${event.cancelled ? " event-calendar-marker-cancelled" : ""}`}
+            style={eventStyle(event)}
+          >
+            <span className="event-calendar-month-event-indicator" />
+            <span className="event-calendar-event-label">{event.cancelled ? "已取消 · " : event.publicationStatus === "draft" ? "草稿 · " : ""}{event.title}</span>
+          </span>
+        ))}
+      </span>
+      {remaining > 0 ? <span className="event-calendar-event-more">+{remaining}</span> : null}
+    </span>
+  );
+}
+
 export function EventCalendar({
   events: providedEvents,
   onMonthChange,
   renderEventActions,
   holidays,
+  onQuickCreate,
+  dataStatus = "ready",
+  hasSnapshot = dataStatus === "ready",
+  onRetry,
+  retryLabel = "重新載入",
+  initialCalendarDate,
+  today = initialCalendarDate,
 }: {
   events: PocCalendarEvent[];
   onMonthChange?: (month: string) => void;
-  renderEventActions?: (event: PocCalendarEvent) => ReactNode;
+  renderEventActions?: (event: PocCalendarEvent, selectedDate: string) => ReactNode;
   holidays?: CalendarHoliday[];
+  onQuickCreate?: (date: string) => void;
+  dataStatus?: "loading" | "ready" | "error";
+  hasSnapshot?: boolean;
+  onRetry?: () => void;
+  retryLabel?: string;
+  initialCalendarDate: string;
+  today?: string;
 }) {
+  const hydrated = useHydrated();
   const [view, setView] = useState<"month" | "list">("month");
-  const [month, setMonth] = useState("2026-10-01");
-  const [selectedDate, setSelectedDate] = useState("2026-10-25");
+  const [month, setMonth] = useState(`${initialCalendarDate.slice(0, 7)}-01`);
+  const [selectedDate, setSelectedDate] = useState(initialCalendarDate);
   const [selectedEvent, setSelectedEvent] = useState<PocCalendarEvent | null>(
     null,
   );
   const [notice, setNotice] = useState("尚未選取活動或日期");
   const monthInputRef = useRef<HTMLInputElement>(null);
+  const monthGridRef = useRef<HTMLDivElement>(null);
+  const pendingDateFocus = useRef<string | null>(null);
   const [supportsShowPicker, setSupportsShowPicker] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      // Client mount 後才讀取目前日期，避免 Server／Client 初始 render 因時區或跨日產生 hydration mismatch。
-      const today = formatPocDateInput(new Date());
-      setMonth(`${today.slice(0, 7)}-01`);
-      setSelectedDate(today);
       setSupportsShowPicker(
         typeof HTMLInputElement !== "undefined" &&
           "showPicker" in HTMLInputElement.prototype,
@@ -109,6 +162,12 @@ export function EventCalendar({
 
   const events = useMemo(() => providedEvents, [providedEvents]);
   const monthDays = useMemo(() => getPocMonthDays(month), [month]);
+  const weeks = useMemo(() => Array.from({ length: monthDays.length / 7 }, (_, index) => monthDays.slice(index * 7, index * 7 + 7)), [monthDays]);
+  useEffect(() => {
+    if (!pendingDateFocus.current) return;
+    monthGridRef.current?.querySelector<HTMLButtonElement>(`[data-date="${pendingDateFocus.current}"]`)?.focus();
+    pendingDateFocus.current = null;
+  }, [month, selectedDate]);
   const selectedEvents = getEventsForDate(events, selectedDate);
   const listEvents = useMemo(
     () => getEventsForMonth(events, month),
@@ -125,7 +184,7 @@ export function EventCalendar({
         if (dateEvents.length)
           groups.set(
             day.date,
-            dateEvents.sort((a, b) => a.start.localeCompare(b.start)),
+            dateEvents.sort((a, b) => Date.parse(a.start) - Date.parse(b.start)),
           );
         return groups;
       }, new Map());
@@ -135,6 +194,23 @@ export function EventCalendar({
   const selectDate = (date: string) => {
     setSelectedDate(date);
     setNotice("已選取日期：" + date);
+  };
+  const moveDateFocus = (event: KeyboardEvent<HTMLButtonElement>, date: string, dayIndex: number) => {
+    const offsets: Record<string, number | undefined> = {
+      ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
+      Home: -dayIndex, End: 6 - dayIndex,
+    };
+    const offset = offsets[event.key];
+    if (offset === undefined) return;
+    event.preventDefault();
+    if (offset === 0) return;
+    const next = addDaysToDateOnly(date, offset);
+    if (!monthDays.some((day) => day.date === next)) {
+      setMonth(`${next.slice(0, 7)}-01`);
+      onMonthChange?.(next.slice(0, 7));
+    }
+    pendingDateFocus.current = next;
+    selectDate(next);
   };
   const navigateMonth = (offset: number) => {
     const next = addPocMonths(month, offset);
@@ -149,7 +225,7 @@ export function EventCalendar({
     setSelectedDate(today);
   };
   const handleMonthInput = (value: string) => {
-    if (!/^\d{4}-\d{2}$/.test(value)) return;
+    if (!isValidDateOnly(`${value}-01`)) return;
     const year = Number(value.slice(0, 4));
     const monthNumber = Number(value.slice(5, 7));
     const day = Math.min(
@@ -176,11 +252,11 @@ export function EventCalendar({
     input.focus();
   };
   return (
-    <section className="w-full min-w-0 py-2 sm:py-4">
-      <p className="mb-3 text-xs text-(--text-muted)" role="status">
-        {notice}
+    <section className="event-calendar-frame w-full min-w-0 py-2 sm:py-4">
+      <p className="sr-only" role="status">
+        {dataStatus === "loading" ? (hasSnapshot ? "正在更新活動…" : "正在載入活動…") : notice}
       </p>
-      <div className="event-calendar-toolbar mb-3" aria-label="月份導覽">
+      <div className="event-calendar-toolbar mb-3" role="group" aria-label="月份導覽">
         <div className="event-calendar-navigation">
           <Button
             type="button"
@@ -188,6 +264,7 @@ export function EventCalendar({
             size="sm"
             iconOnly
             aria-label="上一個月"
+            disabled={!hydrated}
             onClick={() => navigateMonth(-1)}
           >
             <ChevronLeft aria-hidden="true" className="size-4" />
@@ -198,11 +275,12 @@ export function EventCalendar({
             size="sm"
             iconOnly
             aria-label="下一個月"
+            disabled={!hydrated}
             onClick={() => navigateMonth(1)}
           >
             <ChevronRight aria-hidden="true" className="size-4" />
           </Button>
-          <Button type="button" variant="outline" size="sm" onClick={goToday}>
+          <Button type="button" variant="outline" size="sm" onClick={goToday} disabled={!hydrated}>
             今天
           </Button>
         </div>
@@ -231,6 +309,7 @@ export function EventCalendar({
           }
           aria-label="選擇年月"
           type="month"
+          disabled={!hydrated}
           value={month.slice(0, 7)}
           onChange={(event) => handleMonthInput(event.target.value)}
         />
@@ -244,6 +323,7 @@ export function EventCalendar({
             size="sm"
             variant={view === "month" ? "primary" : "ghost"}
             aria-pressed={view === "month"}
+            disabled={!hydrated}
             onClick={() => setView("month")}
           >
             月曆
@@ -253,50 +333,48 @@ export function EventCalendar({
             size="sm"
             variant={view === "list" ? "primary" : "ghost"}
             aria-pressed={view === "list"}
+            disabled={!hydrated}
             onClick={() => setView("list")}
           >
             列表
           </Button>
         </div>
       </div>
+      {dataStatus === "error" && onRetry ? (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-(--border-default) bg-(--surface-default) p-3">
+          <p className="text-sm">{hasSnapshot ? "無法更新活動，目前顯示上次載入的資料。" : "活動載入失敗，請重新載入。"}</p>
+          <Button type="button" variant="outline" size="sm" onClick={onRetry} disabled={!hydrated}>{retryLabel}</Button>
+        </div>
+      ) : null}
       <CalendarSurface>
         <section
-          className="event-calendar-surface"
+          className={view === "month" ? "event-calendar-surface" : "event-calendar-surface event-calendar-surface-agenda"}
           aria-label="活動行事曆"
         >
           {view === "month" ? (
-            <div className="event-calendar-month-grid" role="grid" aria-label={monthTitle}>
+            <div ref={monthGridRef} className="event-calendar-month-grid" role="grid" aria-label={monthTitle} aria-busy={dataStatus === "loading"}>
+              <div className="event-calendar-week-row" role="row">
               {["日", "一", "二", "三", "四", "五", "六"].map((day) => (
                 <div className={`event-calendar-weekday${day === "日" ? " event-calendar-weekday-sunday" : day === "六" ? " event-calendar-weekday-saturday" : ""}`} role="columnheader" key={day}>
-                  {day}
+                  <span className="sr-only">週</span>{day}
                 </div>
               ))}
-              {monthDays.map(({ date, day, outsideMonth }) => {
+              </div>
+              {weeks.map((week) => <div className="event-calendar-week-row" role="row" key={week[0].date}>
+              {week.map(({ date, day, outsideMonth }, dayIndex) => {
                 const dayEvents = getEventsForDate(events, date);
                 const holiday = holidays ? holidays.find((item) => item.date === date) : getTaiwanHoliday(date);
                 const isSunday = isPocSunday(date);
                 const isSaturday = isPocSaturday(date);
                 const isSelected = date === selectedDate;
-                const isToday = date === formatPocDateInput(new Date());
-                const mobileIndicators =
-                  dayEvents.length <= 3 ? (
-                    dayEvents
-                      .slice(0, 3)
-                      .map((event) => (
-                        <span
-                          key={`indicator-${event.id}`}
-                          className={`event-calendar-month-event-indicator event-calendar-event-indicator ${eventColorClass(event, "event-calendar-event-indicator")}`}
-                          style={eventStyle(event)}
-                        />
-                      ))
-                  ) : (
-                    <span className="event-calendar-event-count">{dayEvents.length}</span>
-                  );
+                const isToday = date === today;
                 return (
+                  <div role="gridcell" aria-selected={isSelected} className="event-calendar-grid-cell" key={date}>
                   <button
                     type="button"
-                    role="gridcell"
-                    key={date}
+                    data-date={date}
+                    disabled={!hydrated}
+                    tabIndex={isSelected ? 0 : -1}
                     className={
                       "event-calendar-month-cell" +
                       (outsideMonth ? " event-calendar-month-cell-outside" : "") +
@@ -310,12 +388,12 @@ export function EventCalendar({
                     aria-label={
                       "選取" +
                       formatPocSelectedDate(date) +
-                      "，" +
-                      dayEvents.length +
-                      " 個活動" + (holiday ? `，${holiday.name}` : "")
+                      (hasSnapshot ? `，${dayEvents.length} 個活動` : "") +
+                      (holiday ? `，${holiday.name}` : "")
                     }
                     aria-current={isToday ? "date" : undefined}
                     onClick={() => selectDate(date)}
+                    onKeyDown={(event) => moveDateFocus(event, date, dayIndex)}
                   >
                     <span className="event-calendar-month-day-number">{day}</span>
                     {holiday ? (
@@ -323,33 +401,14 @@ export function EventCalendar({
                         {holiday.shortName ?? holiday.name}
                       </span>
                     ) : null}
-                    {dayEvents.length > 0 ? (
-                      <span className="event-calendar-month-event-list" aria-hidden="true">
-                        {dayEvents.slice(0, 2).map((event) => (
-                          <span
-                            key={event.id}
-                            className={
-                              "event-calendar-event-chip " + eventColorClass(event, "event-calendar-event-chip")
-                            }
-                            style={eventStyle(event)}
-                          >
-                            {event.cancelled ? "已取消" : event.title}
-                          </span>
-                        ))}
-                        {mobileIndicators}
-                        {dayEvents.length > 2 ? (
-                          <span className="event-calendar-event-more">
-                            +{dayEvents.length - 2} 個
-                          </span>
-                        ) : null}
-                      </span>
-                    ) : null}
-                  </button>
+                    <CalendarDayEvents events={dayEvents} />
+                  </button></div>
                 );
               })}
+              </div>)}
             </div>
           ) : (
-            <div className="event-calendar-agenda-list" aria-label="活動列表">
+            <div className="event-calendar-agenda-list" aria-label="活動列表" aria-busy={dataStatus === "loading"}>
               {listGroups.size ? (
                 Array.from(listGroups, ([date, dateEvents]) => (
                   <section className="event-calendar-list-group" key={date}>
@@ -360,21 +419,14 @@ export function EventCalendar({
                       </div>
                       <span>{dateEvents.length} 個活動</span>
                     </div>
-                    {dateEvents.map((event) => (
-                      <PocEventCard
-                        key={event.id}
-                        event={event}
-                        onOpen={setSelectedEvent}
-                      />
-                    ))}
+                    <PocEventList events={dateEvents} onOpen={setSelectedEvent} disabled={!hydrated} />
                   </section>
                 ))
-              ) : (
-                <div className="event-calendar-empty-day">
-                  <p>這個月份沒有安排活動</p>
-                  <span>請切換其他月份查看活動</span>
-                </div>
-              )}
+              ) : hasSnapshot || dataStatus === "loading" ? (
+                <p className="event-calendar-agenda-message">
+                  {hasSnapshot ? "本月無活動" : "正在載入活動…"}
+                </p>
+              ) : null}
             </div>
           )}
         </section>
@@ -382,33 +434,26 @@ export function EventCalendar({
           <section
             className="event-calendar-selected-day"
             aria-labelledby="event-calendar-selected-day-title"
+            aria-busy={dataStatus === "loading"}
           >
             <div className="event-calendar-agenda-toolbar">
-              <h2 id="event-calendar-selected-day-title">
-                {formatPocSelectedDate(selectedDate)}
-              </h2>
-              {getTaiwanHoliday(selectedDate) ? <p className="event-calendar-selected-holiday">{getTaiwanHoliday(selectedDate)?.name}</p> : null}
-              <span>{selectedEvents.length} 個活動</span>
+              <div className="min-w-0">
+                <h2 id="event-calendar-selected-day-title">
+                  {formatPocSelectedDate(selectedDate)}
+                </h2>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--text-muted)">
+                  {selectedEvents.length > 0 ? <span>{selectedEvents.length} 個活動</span> : null}
+                  {getTaiwanHoliday(selectedDate) ? <p className="event-calendar-selected-holiday">{getTaiwanHoliday(selectedDate)?.name}</p> : null}
+                </div>
+              </div>
+              {onQuickCreate ? <Button type="button" size="sm" variant="outline" className="shrink-0" aria-describedby="event-calendar-selected-day-title" onClick={() => onQuickCreate(selectedDate)} disabled={!hydrated}>新增活動</Button> : null}
             </div>
             {selectedEvents.length ? (
-              <div className="event-calendar-selected-events">
-                {selectedEvents.map((event) => (
-                  <PocEventCard
-                    key={event.id}
-                    event={event}
-                    onOpen={setSelectedEvent}
-                  />
-                ))}
-              </div>
+              <PocEventList events={selectedEvents} onOpen={setSelectedEvent} disabled={!hydrated} />
             ) : (
-              <div className="event-calendar-empty-day">
-                <CalendarDays
-                  aria-hidden="true"
-                  className="event-calendar-empty-day-icon"
-                />
-                <p>當天沒有安排活動</p>
-                <span>選擇其他日期查看活動</span>
-              </div>
+              <p className="event-calendar-agenda-message">
+                {hasSnapshot ? "當日無活動" : dataStatus === "error" ? "暫時無法確認當日活動" : "正在載入當日活動…"}
+              </p>
             )}
           </section>
         ) : null}
@@ -423,7 +468,7 @@ export function EventCalendar({
         {selectedEvent && renderEventActions ? (
           <div className="event-calendar-event-modal-footer">
             <div className="event-calendar-event-modal-actions">
-              {renderEventActions(selectedEvent)}
+              {renderEventActions(selectedEvent, selectedDate)}
             </div>
           </div>
         ) : null}
