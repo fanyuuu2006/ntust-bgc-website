@@ -3,6 +3,7 @@
 do $$
 declare
   missing text;
+  template_privilege text;
 begin
   select string_agg(name, ', ' order by name) into missing
   from (values
@@ -10,7 +11,7 @@ begin
     ('public.memberships'), ('public.membership_register_keys'),
     ('public.officer_positions'), ('public.board_games'),
     ('public.board_game_borrowings'), ('public.board_game_reviews'),
-    ('public.events'), ('public.event_attendances'), ('public.sessions'),
+    ('public.events'), ('public.event_templates'), ('public.event_attendances'), ('public.sessions'),
     ('public.password_recovery_tokens')
   ) required(name)
   where to_regclass(name) is null;
@@ -36,6 +37,19 @@ begin
   if exists (select 1 from pg_policies where schemaname='public' and tablename='membership_register_keys') then
     raise exception 'membership_register_keys must not expose browser RLS policies';
   end if;
+
+  if not (select relrowsecurity from pg_class where oid = 'public.event_templates'::regclass)
+     or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'event_templates') then
+    raise exception 'event_templates must be restricted to server operations';
+  end if;
+
+  foreach template_privilege in array array['SELECT', 'INSERT', 'UPDATE', 'DELETE'] loop
+    if has_table_privilege('anon', 'public.event_templates', template_privilege)
+       or has_table_privilege('authenticated', 'public.event_templates', template_privilege)
+       or not has_table_privilege('service_role', 'public.event_templates', template_privilege) then
+      raise exception 'Unexpected event_templates % privileges', template_privilege;
+    end if;
+  end loop;
 
   if to_regprocedure('public.claim_membership_register_key(text,uuid)') is null
      or to_regprocedure('public.generate_membership_register_keys(uuid,integer,text,uuid)') is null
