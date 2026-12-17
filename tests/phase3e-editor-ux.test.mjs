@@ -161,6 +161,7 @@ async function mountEditor(t, value = initial(), nested = false) {
 
 test("real React toolbar invokes commands and reflects heading, bold and undo states", async (t) => {
   const ui = await mountEditor(t);
+  assert.equal(ui.emitted, undefined);
   assert.equal(ui.button("復原").disabled, true);
   await React.act(async () => { ui.editor.commands.setTextSelection({ from: 1, to: source.length + 1 }); ui.button("粗體").click(); });
   assert.equal(ui.button("粗體").getAttribute("aria-pressed"), "true");

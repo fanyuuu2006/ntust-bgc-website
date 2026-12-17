@@ -57,15 +57,18 @@ test("member borrowing cards render compact authoritative lifecycle facts and om
   }));
 
   assert.match(render("pending"), /等待幹部審核/);
-  assert.match(render("approved"), /已核准，等待領取/);
-  assert.match(render("approved"), /核准於 2026\/09\/15 10:00/);
+  const text = (html) => new JSDOM(html).window.document.body.textContent;
+  const approved = text(render("approved"));
+  assert.match(approved, /等待領取/);
+  assert.match(approved, /核准於 2026\/09\/15 10:00/);
+  assert.doesNotMatch(approved, /核准 09\/15/);
   assert.match(render("borrowed"), /歸還期限 · 2026\/09\/20 12:00/);
   assert.match(render("borrowed"), /申請 09\/15 · 核准 09\/15 · 領取 09\/16/);
-  assert.match(render("returned"), /2026\/09\/18 13:00 已歸還/);
-  assert.match(render("rejected"), /申請未獲核准/);
-  assert.match(render("rejected"), /拒絕於 2026\/09\/15 10:30/);
-  assert.match(render("cancelled"), /借用申請已取消/);
-  assert.match(render("cancelled"), /取消於 2026\/09\/15 09:30/);
+  const returned = text(render("returned"));
+  assert.match(returned, /歸還於 2026\/09\/18 13:00/);
+  assert.doesNotMatch(returned, /歸還 09\/18/);
+  assert.match(text(render("rejected")), /拒絕於 2026\/09\/15 10:30/);
+  assert.match(text(render("cancelled")), /取消於 2026\/09\/15 09:30/);
 
   const historical = render("approved", { approved_at: null });
   const historicalText = new JSDOM(historical).window.document.body.textContent;

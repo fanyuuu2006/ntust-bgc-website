@@ -222,7 +222,7 @@ test("attendance RPC enforces same-event locks, stale-state checks, and atomic r
 test("attendance UI shares selection across desktop and mobile and retains single-record actions", async () => {
   const [recordsSource, page, singleRoute, bulkBar] = await Promise.all([
     readSource("src/components/(admin)/admin/events/AttendanceRecords.tsx"),
-    readSource("src/app/(admin)/admin/events/[id]/page.tsx"),
+    readSource("src/app/(admin)/admin/events/[id]/attendances/page.tsx"),
     readSource(
       "src/app/api/admin/events/[id]/attendances/[attendanceId]/route.ts",
     ),
@@ -232,12 +232,12 @@ test("attendance UI shares selection across desktop and mobile and retains singl
   assert.match(recordsSource, /selectedIds\.has\(record\.id\)/g);
   assert.match(recordsSource, /選取目前頁面的所有簽到紀錄/);
   assert.match(recordsSource, /selectedCount=\{selectedCount\}/);
-  assert.match(recordsSource, /mobilePresentation="panel"/);
+  assert.match(recordsSource, /mobileMode=\{mobileBulkMode\}/);
   assert.match(recordsSource, /mobileActions=/);
   assert.match(recordsSource, /grid-cols-2/);
   assert.match(recordsSource, /variant="danger"/);
   assert.match(bulkBar, /已選取 \{selectedCount\} 筆/);
-  assert.match(recordsSource, /selectedCount > 0 \? \(/);
+  assert.match(bulkBar, /const hasSelection = selectedCount > 0/);
   assert.match(recordsSource, /批次更新簽到狀態/);
   assert.match(recordsSource, /批次刪除簽到紀錄/);
   assert.match(recordsSource, /action: bulkAction/);
@@ -249,7 +249,8 @@ test("attendance UI shares selection across desktop and mobile and retains singl
   assert.match(recordsSource, /AttendanceRowActions/);
   assert.match(recordsSource, /openEditDialog/);
   assert.match(recordsSource, /openDeleteDialog/);
-  assert.match(page, /key=\{JSON\.stringify\(\{ search: query\.search, orderDirection, page, pageSize \}\)\}/);
+  assert.match(page, /const query = \{ \.\.\.userFilter, returnTo, search, orderDirection, pageSize \}/);
+  assert.match(page, /key=\{JSON\.stringify\(\{ \.\.\.query, page \}\)\}/);
   assert.match(singleRoute, /updateAttendanceForAdmin/);
   assert.match(singleRoute, /deleteAttendanceForAdmin/);
 });

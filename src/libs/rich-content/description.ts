@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { plainTextFromRichContent, richDocumentSchema, type StoredRichContent } from "./content";
+import { hasRichContentImage, plainTextFromRichContent, richDocumentSchema, type StoredRichContent } from "./content";
 
 /**
  * 共用各 domain table 的明確描述欄位契約；不建立多型 CMS 資料表。
@@ -31,7 +31,10 @@ export function canonicalizeDescription<T extends DescriptionInput>(data: T) {
   if (data.description_format === undefined && data.description === undefined && data.rich_description === undefined) return data;
   if (data.description_format === "rich_text_v1" && data.rich_description) {
     const text = plainTextFromRichContent(data.rich_description);
-    if (text.replace(/[\s\u200b-\u200d\ufeff]/gu, "")) return { ...data, description: text, description_format: "rich_text_v1" as const, rich_description: data.rich_description };
+    const hasText = Boolean(text.replace(/[\s\u200b-\u200d\ufeff]/gu, ""));
+    if (hasText || hasRichContentImage(data.rich_description)) {
+      return { ...data, description: hasText ? text : null, description_format: "rich_text_v1" as const, rich_description: data.rich_description };
+    }
   }
   return { ...data, description: data.description_format === "rich_text_v1" ? null : data.description?.trim() || null, description_format: "plain_text" as const, rich_description: null };
 }

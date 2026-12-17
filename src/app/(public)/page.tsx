@@ -1,12 +1,14 @@
 import { HomeHero } from "@/components/(public)/home/HomeHero";
 import { LatestAnnouncementsSection } from "@/components/(public)/home/LatestAnnouncementsSection";
 import { PopularBoardGamesSection } from "@/components/(public)/home/PopularBoardGamesSection";
+import { PublicUpcomingEventsPreview } from "@/components/(public)/home/PublicUpcomingEventsPreview";
 import type { Metadata } from "next";
 import { StructuredData } from "@/components/StructuredData";
 import { createPublicMetadata } from "@/libs/seo";
 import { siteConfigs } from "@/libs/siteConfigs";
 import { getPublicSiteSettings } from "@/libs/site-settings/public";
 import { resolveSitePresentation } from "@/libs/site-settings/presentation";
+import { HomeSection } from "@/components/(public)/home/HomeSection";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = resolveSitePresentation(await getPublicSiteSettings());
@@ -39,6 +41,9 @@ export default async function HomePage() {
         ]}
       />
       <HomeHero settings={settings} />
+      <HomeSection id="upcoming-events" title="近期活動" action={{ label: "查看行事曆", href: "/schedule" }} className="bg-(--surface-subtle)">
+        <PublicUpcomingEventsPreview />
+      </HomeSection>
       <LatestAnnouncementsSection />
       <PopularBoardGamesSection />
     </>

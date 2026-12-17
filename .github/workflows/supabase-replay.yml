@@ -2,25 +2,90 @@ name: Supabase migration replay
 
 on:
   pull_request:
-    paths:
-      - "supabase/**"
-      - "scripts/verify-local-database.mjs"
-      - "package.json"
-      - ".github/workflows/supabase-replay.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  replay:
+  quality:
+    name: Lint, types, tests and OpenAPI
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUN_DEVELOPMENT_INTEGRATION: '0'
+      RUN_DEVELOPMENT_HTTP_INTEGRATION: '0'
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: 2.117.0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: '24'
           cache: npm
       - run: npm ci
-      - run: supabase start
+      - run: npm run lint
+      - run: npx --no-install next typegen
+      - run: npx --no-install tsc --noEmit
+      - run: npm test
+      - run: npm run openapi:lint
+
+  replay:
+    name: Supabase replay, production build and browser smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run db:start
       - run: npm run db:verify:replay
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Build and smoke test against the runner's local Supabase
+        env:
+          SITE_URL: http://localhost:3000
+          SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+        run: |
+          local_status="$(npx --no-install supabase@2.117.0 status -o json)"
+          local_origin="$(jq -er '.API_URL' <<< "$local_status")"
+          test "$local_origin" = "$SUPABASE_URL" || test "$local_origin" = "http://localhost:54321"
+          # The auth-disabled local stack omits API keys from CLI status output.
+          gateway=supabase_kong_ntust-bgc
+          test "$(docker inspect --format '{{index .Config.Labels "com.supabase.cli.project"}}' "$gateway")" = ntust-bgc
+          gateway_config="$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$gateway" | sed -n 's/^KONG_DECLARATIVE_CONFIG=//p')"
+          test -n "$gateway_config"
+          SUPABASE_SECRET_KEY="$(docker exec "$gateway" cat "$gateway_config" | node -e '
+            const config = require("node:fs").readFileSync(0, "utf8");
+            const keys = new Set();
+            for (const [, key, jwt] of config.matchAll(/headers\.apikey == \x27([^\x27\s]+)\x27 and \x27Bearer ([A-Za-z0-9_.-]+)\x27/g)) {
+              const payload = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
+              if (payload.role === "service_role") keys.add(key);
+            }
+            if (keys.size !== 1) throw new Error("Cannot select the isolated Supabase server key");
+            process.stdout.write(keys.values().next().value);
+          ')"
+          export SUPABASE_SECRET_KEY
+          npm run build
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl -fsS "$SITE_URL/api/health" | jq -e '.app == "ok" and .database == "ok"' >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS "$SITE_URL/api/health" | jq -e '.app == "ok" and .database == "ok"' >/dev/null
+          PLAYWRIGHT_BASE_URL="$SITE_URL" npx --no-install playwright test \
+            --project=mobile-390 --project=desktop-1280 \
+            --grep 'homepage renders accessible shell|public calendar renders and supports'

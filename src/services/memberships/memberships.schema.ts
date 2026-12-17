@@ -10,9 +10,9 @@ function normalizeOptionalQueryValue(value: unknown) {
     : normalized;
 }
 
-function optionalQueryString<T extends z.ZodType>(schema: T) {
+function optionalQueryString<T extends z.ZodType>(schema: T, allowNumber = false) {
   return z
-    .preprocess(normalizeOptionalQueryValue, schema.optional())
+    .preprocess((value) => allowNumber && typeof value === "number" ? value : normalizeOptionalQueryValue(value), schema.optional())
     .catch(undefined);
 }
 
@@ -33,7 +33,7 @@ export const listMembershipRegisterKeysQuerySchema = z.object({
   page: optionalQueryString(z.coerce.number().int().min(1)),
   pageSize: optionalQueryString(z.coerce.number().int().min(1).max(100)),
   academic_year_id: optionalQueryString(z.uuid()),
-  search: optionalQueryString(z.string().trim().max(100)),
+  search: optionalQueryString(z.string().trim().regex(/^\d{1,9}$/)),
   status: optionalQueryString(
     z.enum(["available", "claimed", "revoked", "expired"]),
   ),
@@ -44,8 +44,9 @@ export const listMembershipRegisterKeysQuerySchema = z.object({
 });
 
 export const listAdminMembershipsQuerySchema = z.object({
-  page: optionalQueryString(z.coerce.number().int().min(1)),
-  pageSize: optionalQueryString(z.coerce.number().int().min(1).max(100)),
+  user_id: z.uuid().optional(),
+  page: optionalQueryString(z.coerce.number().int().min(1), true),
+  pageSize: optionalQueryString(z.coerce.number().int().min(1).max(100), true),
   academic_year_id: optionalQueryString(z.uuid()),
   search: optionalQueryString(z.string().trim().max(100)),
   status: optionalQueryString(

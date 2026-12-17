@@ -47,7 +47,7 @@ export function AccountClosureSection() {
     <p className="mt-2 text-sm leading-5 text-(--text-muted)">永久停用帳號並清除可移除的個人資料。若有待處理或未歸還的桌遊，將無法註銷。</p>
     <Button type="button" variant="danger" className="mt-3" onClick={() => setOpen(true)}>註銷帳號</Button>
     <Modal open={open} onClose={close} closeDisabled={busy} title="註銷帳號">
-      {complete ? <FormFeedback success="帳號已註銷，即將返回首頁。" /> : <form onSubmit={submit} className="space-y-4" aria-busy={busy}>
+      {complete ? <FormFeedback success="帳號已註銷，即將返回首頁。" /> : <form method="post" onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <p className="text-sm leading-6">此操作無法復原。完成後你將無法再登入，所有登入工作階段也會失效。</p>
         <p className="text-sm leading-6 text-(--text-muted)">必要的社員、幹部與借用歷史會以「已註銷使用者」保留。</p>
         <Field label="目前密碼" htmlFor="closure-password" required>

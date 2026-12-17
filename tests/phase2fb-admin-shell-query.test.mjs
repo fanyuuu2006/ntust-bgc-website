@@ -42,7 +42,7 @@ test("admin controls use Lucide affordances and keep explicit focus ownership", 
   assert.match(header, /import \{ Menu \} from "lucide-react"/);
   assert.match(select, /focusOwner = "self"/);
   assert.match(modal, /previouslyFocusedElement/);
-  assert.match(modal, /trigger\.focus\(\)/);
+  assert.match(modal, /trigger\.focus\(\{ preventScroll: true \}\)/);
 });
 
 test("sidebar retains the approved domain grouping and item order", async () => {

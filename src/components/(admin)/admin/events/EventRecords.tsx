@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { buildAdminReturnHref } from "@/utils/admin-return";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
@@ -23,10 +23,12 @@ import { apiClient } from "@/libs/api/client";
 import type { Event } from "@/types/database";
 import {
   formatAdminDateTime,
-  formatTaipeiDateTimeLocal,
   parseTaipeiDateTimeLocal,
 } from "@/utils/date";
 import { EventStatusBadge } from "./EventStatusBadge";
+import { Badge } from "@/components/ui/Badge";
+import { EventMoreMenu } from "./EventMoreMenu";
+import { useToast } from "@/contexts/ToastContext";
 
 // Editor runtime 僅供管理端編輯，不帶入伺服器渲染的閱讀頁面。
 const RichTextEditor = dynamic(() => import("@/components/RichTextEditor").then((module) => module.RichTextEditor), { ssr: false });
@@ -41,8 +43,9 @@ type EventFormValues = {
   check_in_closes_at: string;
 };
 
-export function EventRecords({ events, hasQuery = false, returnTo = "/admin/events" }: { events: Event[]; hasQuery?: boolean; returnTo?: string }) {
+export function EventRecords({ events, attendedCounts, hasQuery = false, returnTo = "/admin/events" }: { events: Event[]; attendedCounts: Record<string, number>; hasQuery?: boolean; returnTo?: string }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [selectedEvent, setSelectedEvent] = useState<{ event: Event; action: "edit" | "delete" } | null>(null);
   const [values, setValues] = useState<EventFormValues>({
     name: "",
@@ -57,29 +60,13 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
   const [isDeleting, setIsDeleting] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [templateEvent, setTemplateEvent] = useState<Event | null>(null);
+  const [templateName, setTemplateName] = useState("");
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
   const editingEvent = selectedEvent?.action === "edit" ? selectedEvent.event : null;
   const unsupportedDescription = !!editingEvent?.description_format && editingEvent.description_format !== "plain_text" && !readRichContent(storedDescription(editingEvent));
   const deletingEvent = selectedEvent?.action === "delete" ? selectedEvent.event : null;
-
-  const openEditDialog = (event: Event) => {
-    setSelectedEvent({ event, action: "edit" });
-    setValues({
-      name: event.name,
-      description: editableRichContent(storedDescription(event)),
-      start_time: formatTaipeiDateTimeLocal(new Date(event.start_time)),
-      end_time: formatTaipeiDateTimeLocal(new Date(event.end_time)),
-      selfCheckInEnabled:
-        event.check_in_opens_at !== null && event.check_in_closes_at !== null,
-      check_in_opens_at: event.check_in_opens_at
-        ? formatTaipeiDateTimeLocal(new Date(event.check_in_opens_at))
-        : "",
-      check_in_closes_at: event.check_in_closes_at
-        ? formatTaipeiDateTimeLocal(new Date(event.check_in_closes_at))
-        : "",
-    });
-    setEditError(null);
-  };
 
   const closeEditDialog = () => {
     if (isSaving) return;
@@ -126,6 +113,7 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
         },
       });
       setSelectedEvent(null);
+      showToast("success", "活動已更新");
       router.refresh();
     } catch (caught) {
       setEditError(caught instanceof Error ? caught.message : "更新活動失敗，請稍後再試。");
@@ -143,6 +131,7 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
     try {
       await apiClient(`/api/admin/events/${deletingEvent.id}`, { method: "DELETE" });
       setSelectedEvent(null);
+      showToast("success", "活動已刪除");
       router.refresh();
     } catch (caught) {
       setDeleteError(caught instanceof Error ? caught.message : "刪除活動失敗，請稍後再試。");
@@ -150,6 +139,21 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
       setIsDeleting(false);
     }
   };
+
+  const saveAsTemplate = async () => {
+    if (!templateEvent || !templateName.trim()) return;
+    setIsSavingTemplate(true);
+    try {
+      await apiClient("/api/admin/event-templates", { method: "POST", body: { name: templateName.trim(), description: templateEvent.description, description_format: templateEvent.description_format, rich_description: templateEvent.rich_description, calendar_color: templateEvent.calendar_color } });
+      setTemplateEvent(null); setTemplateName(""); showToast("success", "活動範本已建立");
+    } catch (caught) { showToast("error", caught instanceof Error ? caught.message : "建立活動範本失敗"); } finally { setIsSavingTemplate(false); }
+  };
+
+  const openSaveAsTemplate = (event: Event) => {
+    setTemplateEvent(event);
+    setTemplateName(event.name);
+  };
+
 
   if (!events.length) {
     return hasQuery ? (
@@ -165,14 +169,15 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
 
   return (
     <>
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[720px]">
+      <AdminListSection scrollLabel="活動資料表捲動區" className="hidden lg:block">
+        <Table aria-label="活動" className="min-w-[720px]">
           <TableHeader>
             <TableRow>
               <TableHead>活動</TableHead>
               <TableHead>開始時間</TableHead>
               <TableHead>結束時間</TableHead>
               <TableHead>狀態</TableHead>
+              <TableHead>簽到數</TableHead>
               <TableHead>操作</TableHead>
             </TableRow>
           </TableHeader>
@@ -181,7 +186,7 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
               <TableRow key={event.id}>
                 <TableCell className="min-w-64">
                   <Link className="wrap-anywhere font-medium hover:underline" href={buildAdminReturnHref(`/admin/events/${event.id}`, returnTo, "/admin/events")}>
-                    {event.name}
+                    <span className="inline-flex flex-wrap items-center gap-2">{event.name}{event.series_id ? <Badge tone="info">系列</Badge> : null}</span>
                   </Link>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">{formatAdminDateTime(event.start_time)}</TableCell>
@@ -189,8 +194,9 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
                 <TableCell className="whitespace-nowrap">
                   <EventStatusBadge event={event} />
                 </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  <EventRowActions event={event} onEdit={openEditDialog} onDelete={openDeleteDialog} returnTo={returnTo} />
+                <TableCell className="whitespace-nowrap">{attendedCounts[event.id] ?? 0}</TableCell>
+              <TableCell className="whitespace-nowrap">
+                  <EventRowActions event={event} onDelete={openDeleteDialog} onSaveAsTemplate={openSaveAsTemplate} returnTo={returnTo} />
                 </TableCell>
               </TableRow>
             ))}
@@ -204,7 +210,7 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <Link className="block wrap-anywhere font-semibold" href={buildAdminReturnHref(`/admin/events/${event.id}`, returnTo, "/admin/events")}>
-                  {event.name}
+                  <span className="inline-flex flex-wrap items-center gap-2">{event.name}{event.series_id ? <Badge tone="info">系列</Badge> : null}</span>
                 </Link>
                 <p className="text-sm text-(--muted)">
                   {formatAdminDateTime(event.start_time)} 至 {formatAdminDateTime(event.end_time)}
@@ -214,8 +220,9 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
                 <EventStatusBadge event={event} />
               </span>
             </div>
+            <p className="mt-2 text-sm text-(--muted)">簽到數：{attendedCounts[event.id] ?? 0}</p>
             <div className="mt-3 flex gap-2">
-              <EventRowActions event={event} onEdit={openEditDialog} onDelete={openDeleteDialog} returnTo={returnTo} />
+              <EventRowActions event={event} onDelete={openDeleteDialog} onSaveAsTemplate={openSaveAsTemplate} returnTo={returnTo} />
             </div>
           </Card>
         ))}
@@ -341,32 +348,35 @@ export function EventRecords({ events, hasQuery = false, returnTo = "/admin/even
             : ""
         }
       />
+      <Modal open={templateEvent !== null} onClose={() => { if (!isSavingTemplate) setTemplateEvent(null); }} title="儲存為範本">
+        <div className="space-y-4">
+          <p className="text-sm text-(--text-secondary)">保留活動內容與行事曆顏色，不會複製日期、狀態或簽到資料。</p>
+          <Field label="範本名稱" htmlFor="event-template-name" required><Input id="event-template-name" value={templateName} onChange={(event) => setTemplateName(event.target.value)} disabled={isSavingTemplate} /></Field>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setTemplateEvent(null)} disabled={isSavingTemplate}>取消</Button><Button type="button" onClick={saveAsTemplate} disabled={isSavingTemplate || !templateName.trim()} isLoading={isSavingTemplate}>儲存</Button></div>
+        </div>
+      </Modal>
     </>
   );
 }
 
 function EventRowActions({
   event,
-  onEdit,
   onDelete,
+  onSaveAsTemplate,
   returnTo,
 }: {
   event: Event;
-  onEdit: (event: Event) => void;
   onDelete: (event: Event) => void;
+  onSaveAsTemplate: (event: Event) => void;
   returnTo: string;
 }) {
   return (
     <div className="flex shrink-0 flex-wrap gap-2">
-      <ButtonLink href={buildAdminReturnHref(`/admin/events/${event.id}`, returnTo, "/admin/events")} size="sm" variant="outline">
+      <ButtonLink href={buildAdminReturnHref(`/admin/events/${event.id}/attendances`, returnTo, "/admin/events")} size="sm" variant="primary">
         簽到管理
       </ButtonLink>
-      <Button type="button" size="sm" variant="outline" onClick={() => onEdit(event)}>
-        編輯
-      </Button>
-      <Button type="button" size="sm" variant="danger" onClick={() => onDelete(event)}>
-        刪除
-      </Button>
+      <ButtonLink href={buildAdminReturnHref(`/admin/events/${event.id}/edit`, returnTo, "/admin/events")} size="sm" variant="outline">編輯</ButtonLink>
+      <EventMoreMenu event={event} onDelete={onDelete} onSaveAsTemplate={onSaveAsTemplate} />
     </div>
   );
 }

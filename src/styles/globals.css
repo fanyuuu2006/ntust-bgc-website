@@ -128,6 +128,7 @@
 @layer base {
   :root,
   html[data-theme="light"] {
+    --control-min-height: 2.5rem;
     /* =====================================================
        🎨 Color System
        ===================================================== */
@@ -164,7 +165,7 @@
     /* === Text === */
     --text-primary: var(--foreground);
     --text-secondary: color-mix(in oklab, var(--foreground) 78%, var(--muted));
-    --text-muted: var(--muted);
+    --text-muted: color-mix(in oklab, var(--muted) 90%, var(--foreground));
     --text-inverse: #ffffff;
     --text-on-image: #ffffff;
     --text-on-image-muted: rgba(255, 255, 255, 0.78);
@@ -185,11 +186,14 @@
     --interactive-primary-hover: var(--primary-dark);
     --interactive-primary-active: var(--primary-dark);
     --interactive-muted: var(--secondary-background);
+    --interactive-surface-hover: color-mix(in oklab, var(--interactive-primary) 9%, var(--surface-default));
 
     /* === Action === */
     --action: var(--primary);
     --action-hover: var(--primary-dark);
-    --action-active: var(--primary-dark);
+    --action-fill: var(--action);
+    --action-fill-hover: var(--action-hover);
+    --action-fill-active: var(--primary-dark);
     --action-foreground: var(--text-inverse);
 
     /* === Status === */
@@ -200,9 +204,9 @@
     --status-neutral: var(--muted);
 
     /* === Destructive actions === */
-    --destructive: var(--game-red);
-    --destructive-hover: color-mix(in oklab, var(--game-red) 86%, black);
-    --destructive-active: color-mix(in oklab, var(--game-red) 76%, black);
+    --destructive: #c52238;
+    --destructive-hover: color-mix(in oklab, var(--destructive) 86%, black);
+    --destructive-active: color-mix(in oklab, var(--destructive) 76%, black);
     --destructive-foreground: #ffffff;
 
     /* === Focus === */
@@ -305,9 +309,11 @@
     --interactive-primary-hover: var(--primary-dark);
     --interactive-primary-active: var(--primary-dark);
     --interactive-muted: color-mix(in oklab, var(--primary) 13%, var(--surface-default));
-    --action: #258bd2;
-    --action-hover: #3d9ee1;
-    --action-active: #1c78b7;
+    --action: var(--interactive-primary);
+    --action-hover: var(--interactive-primary-hover);
+    --action-fill: #176da7;
+    --action-fill-hover: #1b74ae;
+    --action-fill-active: #145c90;
     --action-foreground: #ffffff;
     --status-success: var(--game-green);
     --status-warning: var(--game-yellow);
@@ -453,19 +459,19 @@
    ===================================================== */
 
   .btn.primary {
-    background: var(--action);
+    background: var(--action-fill);
     color: var(--action-foreground);
-    border-color: var(--action);
+    border-color: var(--action-fill);
   }
 
   .btn.primary:hover {
-    background: var(--action-hover);
-    border-color: var(--action-hover);
+    background: var(--action-fill-hover);
+    border-color: var(--action-fill-hover);
   }
 
   .btn.primary:not(:disabled):active {
-    background: var(--action-active);
-    border-color: var(--action-active);
+    background: var(--action-fill-active);
+    border-color: var(--action-fill-active);
   }
 
   /* =====================================================

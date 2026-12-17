@@ -19,6 +19,7 @@ import {
 import { ButtonLink } from "@/components/ui/Button";
 import { AdminExportMenu } from "@/components/(admin)/admin/exports/AdminExportMenu";
 import { PaginatedCollection } from "@/components/Pagination/PaginatedCollection";
+import { PaginationSummary } from "@/components/Pagination/PaginationSummary";
 import { Plus } from "lucide-react";
 
 type BoardGamesSearchParams = {
@@ -106,7 +107,7 @@ async function BoardGamesAdminPage({
         description="管理社團桌遊、社產編號與基本資訊。"
         actions={
           <>
-            <AdminExportMenu domain="board-games" query={query} />
+            <AdminExportMenu domain="board-games" categories={category} locations={location} />
             <ButtonLink href={buildAdminReturnHref("/admin/board-games/new", buildAdminListHref(BASE_PATH, query), BASE_PATH)}>
               <Plus aria-hidden="true" className="size-4" />
               新增桌遊
@@ -123,16 +124,26 @@ async function BoardGamesAdminPage({
           clearSearchHref={clearSearchHref}
         />
 
-        <PaginatedCollection page={page} pageSize={pageSize} total={boardGames.total} totalPages={boardGames.totalPages} basePath={BASE_PATH} pageSizeOptions={PAGE_SIZE_OPTIONS} query={query} paginationClassName="p-4">
-        <BoardGameTable
-          key={JSON.stringify(query)}
-          boardGames={boardGames.data}
-          categories={category}
-          locations={location}
+        <PaginatedCollection
+          summary={null}
+          page={page}
+          pageSize={pageSize}
+          total={boardGames.total}
+          totalPages={boardGames.totalPages}
+          basePath={BASE_PATH}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
           query={query}
-          hasFilters={Boolean(query.search || query.status || query.category || query.location || page > 1)}
-        />
-
+          paginationClassName="p-4"
+        >
+          <BoardGameTable
+            summary={<PaginationSummary page={page} pageSize={pageSize} total={boardGames.total} totalPages={boardGames.totalPages} />}
+            key={JSON.stringify(query)}
+            boardGames={boardGames.data}
+            categories={category}
+            locations={location}
+            query={query}
+            hasFilters={Boolean(query.search || query.status || query.category || query.location || page > 1)}
+          />
         </PaginatedCollection>
       </section>
     </>

@@ -231,7 +231,8 @@ test("rating recommendation label and admin public-profile actions preserve thei
     readFile("src/repositories/board-game-statistics.repository.ts", "utf8"),
   ]);
   assert.match(admin, /href={`\/profile\/\$\{user\.id\}`}/);
-  assert.match(admin, /user\.closed_at \? "查看匿名化公開頁" : "查看公開個人頁"/);
+  assert.match(admin, /const closed = Boolean\(user\.closed_at\)/);
+  assert.match(admin, /closed \? "查看匿名化公開頁" : "查看公開個人頁"/);
   const start = repository.indexOf('.order("bayesian_rating"');
   assert.ok(start >= 0);
   assert.ok(repository.indexOf('.order("rating_count"', start) > start);

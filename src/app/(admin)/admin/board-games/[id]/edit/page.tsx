@@ -2,7 +2,7 @@ import { withServerErrorReference } from "@/libs/observability/server-render";
 import { getAdminReturnPath } from "@/utils/admin-return";
 import { ButtonLink } from "@/components/ui/Button";
 import { notFound } from "next/navigation";
-import { HeadingSection } from "@/components/(admin)/admin/HeadingSection";
+import { HeadingSection, adminPageGutter } from "@/components/(admin)/admin/HeadingSection";
 import { AdminBreadcrumbs } from "@/components/(admin)/admin/AdminBreadcrumbs";
 import { BoardGameForm } from "@/components/(admin)/admin/board-games/BoardGameForm";
 import { BoardNotFoundError } from "@/services/board-games/board-games.errors";
@@ -18,7 +18,13 @@ async function BoardGameEditPage({
   searchParams,
 }: BoardGameEditPageProps) {
   const { id } = await params;
-  const returnTo = getAdminReturnPath((await searchParams).returnTo, "/admin/board-games");
+  const requestedReturn = (await searchParams).returnTo;
+  const borrowingPath = "/admin/board-games/borrowings";
+  const fromBorrowings = requestedReturn === borrowingPath || (
+    typeof requestedReturn === "string" &&
+    getAdminReturnPath(requestedReturn, borrowingPath) !== borrowingPath
+  );
+  const returnTo = getAdminReturnPath(requestedReturn, fromBorrowings ? borrowingPath : "/admin/board-games");
 
   let boardGame;
 
@@ -39,8 +45,7 @@ async function BoardGameEditPage({
   return (
     <>
       <HeadingSection
-        className="mx-auto w-full max-w-6xl"
-        breadcrumb={<AdminBreadcrumbs items={[{ href: "/admin", label: "管理總覽" }, { href: returnTo, label: "桌遊管理" }, { label: "編輯桌遊" }]} />}
+        breadcrumb={<AdminBreadcrumbs items={[{ href: "/admin", label: "管理總覽" }, { href: fromBorrowings ? "/admin/board-games" : returnTo, label: "桌遊管理" }, { label: "編輯桌遊" }]} />}
         title="編輯桌遊"
         description={`更新「${boardGame.name}」的基本與管理資訊。`}
         actions={
@@ -52,7 +57,7 @@ async function BoardGameEditPage({
         }
       />
 
-      <section className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6 lg:px-8">
+      <section className={`${adminPageGutter} max-w-6xl pb-8`}>
         <BoardGameForm
           returnTo={returnTo}
           mode="edit"

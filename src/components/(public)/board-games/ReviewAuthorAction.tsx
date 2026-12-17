@@ -149,14 +149,14 @@ export function ReviewAuthorAction({ boardGameId, eligibility, ownReview, action
           aria-expanded={menuOpen}
           aria-controls={actionPanelId}
           onClick={() => setMenuOpen((open) => !open)}
-          className="inline-flex size-11 items-center justify-center rounded-full text-(--text-muted) transition-colors hover:bg-(--surface-muted) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
+          className="inline-flex size-11 items-center justify-center rounded-full text-(--text-muted) transition-colors hover:bg-(--interactive-surface-hover) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring)"
         >
           <EllipsisVertical aria-hidden="true" size={19} />
         </button>
         {menuOpen ? (
           <div id={actionPanelId} className="absolute right-0 z-20 mt-1 w-32 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-(--border-default) bg-(--surface-default) py-1 shadow-lg">
-            <button type="button" className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-(--surface-muted) focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-(--primary)" onClick={openEditorFromActions}>編輯評論</button>
-            <button type="button" className="flex min-h-11 w-full items-center px-3 text-left text-sm text-(--status-danger) hover:bg-(--surface-muted) focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-(--primary)" onClick={openDeleteConfirmation}>刪除評論</button>
+            <button type="button" className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-(--interactive-surface-hover) focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-(--focus-ring)" onClick={openEditorFromActions}>編輯評論</button>
+            <button type="button" className="flex min-h-11 w-full items-center px-3 text-left text-sm text-(--status-danger) hover:bg-(--interactive-surface-hover) focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-(--focus-ring)" onClick={openDeleteConfirmation}>刪除評論</button>
           </div>
         ) : null}
       </div>

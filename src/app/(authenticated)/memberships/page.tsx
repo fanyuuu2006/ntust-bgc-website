@@ -90,6 +90,12 @@ async function MembershipsPage({
           : ("desc" as const),
   };
   const resultQueryKey = buildQueryString(resultQuery);
+  const activationForm = mayActivate && currentAcademicYear ? (
+    <MembershipActivationForm
+      academicYearLabel={currentAcademicYear.year}
+      rejoining={Boolean(currentYearMembership)}
+    />
+  ) : null;
 
   return (
     <section className="container max-w-5xl space-y-8 py-8">
@@ -100,10 +106,8 @@ async function MembershipsPage({
       />
 
       {currentYearMembership ? (
-        <CurrentMembershipCard membership={currentYearMembership} />
-      ) : null}
-
-      {!currentAcademicYear ? (
+        <CurrentMembershipCard membership={currentYearMembership}>{activationForm}</CurrentMembershipCard>
+      ) : !currentAcademicYear ? (
         <Card surface="subtle" className="p-5 sm:p-6">
           <h2 className="font-semibold text-(--text-primary)">
             目前尚未設定可入社的學年度
@@ -112,11 +116,7 @@ async function MembershipsPage({
             社團尚未開放新的學年度入社；既有社員紀錄仍可在下方查看。
           </p>
         </Card>
-      ) : mayActivate ? (
-        <MembershipActivationForm
-          academicYearLabel={currentAcademicYear?.year}
-        />
-      ) : null}
+      ) : activationForm ? <Card surface="elevated" className="p-5 sm:p-6">{activationForm}</Card> : null}
 
       <MembershipHistory
         controls={<MembershipRecordsToolbar query={resultQuery} />}

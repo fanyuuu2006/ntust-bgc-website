@@ -72,27 +72,28 @@ export function QueryFilterForm({
       {children}
       <div
         className={cn(
-          "flex flex-col-reverse gap-2 border-t border-(--border-default) pt-3 sm:flex-row sm:justify-end",
+          "flex flex-wrap justify-end gap-2 border-t border-(--border-default) pt-3",
           actionsClassName,
         )}
       >
         <Button
           type="button"
           variant="outline"
-          className="w-full sm:w-auto"
-          onClick={() => {
+          className="min-h-11"
+          onClick={(event) => {
             const controls = formRef.current
               ? Array.from(formRef.current.elements).map(
                   (control) => control as unknown as FilterDraftControl,
                 )
               : [];
             clearOwnedFilterDraft(controls, ownedKeys);
+            event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
             router.push(clearHref);
           }}
         >
           清除篩選
         </Button>
-        <Button type="submit" variant="primary" className="w-full sm:w-auto">
+        <Button type="submit" variant="primary" className="min-h-11">
           套用篩選
         </Button>
       </div>

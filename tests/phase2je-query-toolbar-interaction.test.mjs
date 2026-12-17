@@ -271,7 +271,6 @@ test("Admin standalone scalar controls navigate immediately without joining the 
     ["src/app/(admin)/admin/announcements/page.tsx", ["status", "orderBy"]],
     ["src/app/(admin)/admin/events/page.tsx", ["status", "orderBy"]],
     ["src/app/(admin)/admin/officers/page.tsx", ["academicYearId"]],
-    ["src/app/(admin)/admin/events/[id]/page.tsx", ["orderDirection"]],
   ];
 
   for (const [path, keys] of cases) {
@@ -295,7 +294,7 @@ test("Admin Borrowings Search, status, and compound sort mutate only their owned
 
   assert.match(source, /buildOwnedQueryHref/);
   assert.match(source, /ownedKeys:\s*\["search"\]/);
-  assert.match(source, /ownedKeys:\s*\["status", "overdue"\]/);
+  assert.match(source, /ownedKeys:\s*\["status", "overdue", "open"\]/);
   assert.match(source, /ownedKeys:\s*\["orderBy", "orderDirection"\]/);
   assert.doesNotMatch(source, /formData\.get\("status"\)/);
   assert.doesNotMatch(source, /formData\.get\("sort"\)/);

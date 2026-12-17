@@ -34,78 +34,23 @@ async function withDom(run) {
   }
 }
 
-const click = (element) => act(async () => element.click());
-
-test("filter disclosure exposes state and returns focus after Escape", async () => {
+test("filter trigger and contents use the browser popover contract", async () => {
   const { QueryFilterDisclosure } = load(
     "src/components/query/QueryFilterDisclosure.tsx",
+    { "./AnchoredPopover.module.css": { default: { panel: "panel" } } },
   );
-
   await withDom(async ({ dom, host, root }) => {
-    await act(async () =>
-      root.render(
-        createElement(
-          QueryFilterDisclosure,
-          { label: "篩選" },
-          createElement("button", { type: "button" }, "套用篩選"),
-        ),
-      ),
-    );
-
+    await act(async () => root.render(createElement(
+      QueryFilterDisclosure,
+      { label: "篩選" },
+      createElement("button", { type: "button" }, "套用篩選"),
+    )));
     const trigger = host.querySelector('button[aria-controls]');
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(
-      dom.window.document.getElementById(trigger.getAttribute("aria-controls")),
-      null,
-    );
-
-    await click(trigger);
-    const panelId = trigger.getAttribute("aria-controls");
-    const panel = dom.window.document.getElementById(panelId);
-    const panelButton = panel.querySelector("button");
-    assert.equal(trigger.getAttribute("aria-expanded"), "true");
-    assert.ok(panel);
-
-    panelButton.focus();
-    await act(async () =>
-      dom.window.document.dispatchEvent(
-        new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      ),
-    );
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.getElementById(panelId), null);
-    assert.equal(dom.window.document.activeElement, trigger);
-  });
-});
-
-test("outside pointer dismissal closes without taking focus", async () => {
-  const { QueryFilterDisclosure } = load(
-    "src/components/query/QueryFilterDisclosure.tsx",
-  );
-
-  await withDom(async ({ dom, host, root }) => {
-    await act(async () =>
-      root.render(
-        createElement(
-          QueryFilterDisclosure,
-          { label: "篩選" },
-          createElement("button", { type: "button" }, "套用"),
-        ),
-      ),
-    );
-
-    const trigger = host.querySelector('button[aria-controls]');
-    await click(trigger);
-
-    const outside = dom.window.document.querySelector("#outside");
-    outside.focus();
-    await act(async () =>
-      outside.dispatchEvent(
-        new dom.window.MouseEvent("pointerdown", { bubbles: true }),
-      ),
-    );
-
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.activeElement, outside);
+    const panel = dom.window.document.getElementById(trigger.getAttribute("aria-controls"));
+    assert.equal(trigger.getAttribute("popovertarget"), panel.id);
+    assert.equal(trigger.type, "button");
+    assert.equal(panel.getAttribute("popover"), "auto");
+    assert.equal(panel.textContent, "套用篩選");
+    assert.equal(host.querySelectorAll("[popover]").length, 1);
   });
 });

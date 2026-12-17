@@ -63,6 +63,7 @@ test("shared search input owns search and clear affordances for every route grou
   assert.match(shared, /<Search/);
   assert.match(shared, /aria-label="清除搜尋"/);
   assert.match(shared, /router\.replace\(clearHref\)/);
+  assert.match(shared, /name=\{name\}/, "讓瀏覽器在 React 載入前也能送出搜尋值");
   for (const source of consumers) {
     assert.match(source, /@\/components\/query\/ClearableSearchInput/);
     assert.doesNotMatch(source, /import \{[^}]*\bSearch\b[^}]*\} from "lucide-react"/);
@@ -132,11 +133,13 @@ test("pagination uses a semantic URL-preserving page selector with safe edge sta
 
   assert.match(pagination, /<nav/);
   assert.match(pagination, /aria-label="分頁"/);
-  assert.match(pageSelect, /aria-label="前往頁碼"/);
-  assert.match(pageSelect, /目前第 \{page\} 頁，共 \{totalPages\} 頁/);
-  assert.match(pageSelect, /page: event\.target\.value/);
-  assert.match(pageSizeSelect, /page: 1/);
-  assert.match(navLinks, /buildQueryString\(query/);
+  assert.match(pageSelect, /前往頁碼/);
+  assert.match(pageSelect, /type="number"/);
+  assert.match(pageSelect, /name=\{pageKey\}/);
+  assert.match(pageSelect, /max=\{totalPages\}/);
+  assert.match(pageSelect, /buildPageQuery\(query, pageKey, undefined, pageSize\)/);
+  assert.match(pageSizeSelect, /\[pageKey\]: 1/);
+  assert.match(navLinks, /buildPageQuery\(query, pageKey, targetPage, pageSize\)/);
   assert.match(navLinks, /if \(disabled\) \{[\s\S]*?<span[\s\S]*?aria-disabled="true"[\s\S]*?<\/span>[\s\S]*?\}/);
   assert.match(navLinks, /return \(\s*<Link/);
 });
@@ -183,7 +186,6 @@ test("Admin query forms preserve page size and explicitly reset page", async () 
     readSource("src/app/(admin)/admin/users/page.tsx"),
     readSource("src/app/(admin)/admin/officers/page.tsx"),
     readSource("src/app/(admin)/admin/events/page.tsx"),
-    readSource("src/app/(admin)/admin/events/[id]/page.tsx"),
     readSource("src/app/(admin)/admin/announcements/page.tsx"),
   ]);
   for (const source of convergedNativeForms) {

@@ -7,7 +7,7 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "https://club.example/login",
   pretendToBeVisual: true,
 });
-for (const key of ["window", "document", "navigator", "HTMLElement", "Element", "Node"]) {
+for (const key of ["window", "document", "navigator", "HTMLElement", "Element", "Node", "FormData"]) {
   Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -36,6 +36,8 @@ const FormFeedback = ({ error }) => error
 
 async function submit(form) {
   await React.act(async () => {
+    form.elements.namedItem("email").value = "user@example.com";
+    form.elements.namedItem("password").value = "synthetic-login-input";
     form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
   });

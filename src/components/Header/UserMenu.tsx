@@ -1,13 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 import { adminNavigation, memberMenuNavigation, type NavigationItem } from "@/libs/navigation";
 import type { User } from "@/types/database";
 import { cn } from "@/utils/className";
-import { Button } from "@/components/ui/Button";
 import { LogoutButton } from "../LogoutButton";
 import { UserAvatar } from "../UserAvatar";
 
@@ -33,7 +32,7 @@ function MenuLinks({ items, onNavigate }: MenuLinksProps) {
   );
 }
 
-type UserMenuProps = React.HTMLAttributes<HTMLDivElement> & {
+type UserMenuProps = React.HTMLAttributes<HTMLDetailsElement> & {
   user: User;
   isAdmin: boolean;
 };
@@ -45,32 +44,32 @@ export function UserMenu({
   ...props
 }: UserMenuProps) {
   const pathname = usePathname();
-  const [menuState, setMenuState] = useState({ pathname, isOpen: false });
-  if (menuState.pathname !== pathname) {
-    setMenuState({ pathname, isOpen: false });
-  }
-  const isOpen = menuState.pathname === pathname && menuState.isOpen;
+  const previousPathname = useRef(pathname);
   const panelId = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement>(null);
+  const disclosureRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    if (!isOpen) {
-      return;
+    if (previousPathname.current !== pathname) {
+      const disclosure = disclosureRef.current;
+      if (disclosure) disclosure.open = false;
+      previousPathname.current = pathname;
     }
+  }, [pathname]);
+
+  useEffect(() => {
+    const disclosure = disclosureRef.current;
+    if (!disclosure) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") {
-        return;
-      }
-
-      setMenuState({ pathname, isOpen: false });
-      triggerRef.current?.focus();
+      if (event.key !== "Escape" || event.defaultPrevented || !disclosure?.open) return;
+      disclosure.open = false;
+      triggerRef.current?.focus({ preventScroll: true });
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setMenuState({ pathname, isOpen: false });
+      if (disclosure?.open && event.target instanceof Node && !disclosure.contains(event.target)) {
+        disclosure.open = false;
       }
     }
 
@@ -81,42 +80,36 @@ export function UserMenu({
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handlePointerDown);
     };
-  }, [isOpen, pathname]);
+  }, []);
 
-  const closeMenu = () => setMenuState({ pathname, isOpen: false });
+  const closeMenu = () => {
+    if (disclosureRef.current) disclosureRef.current.open = false;
+  };
 
   return (
-    <div
-      ref={containerRef}
+    <details
+      ref={disclosureRef}
       className={cn("relative", className)}
+      // 初始腳本載入前，瀏覽器可能已因使用者操作加入 open 屬性。
+      suppressHydrationWarning
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) closeMenu();
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) closeMenu();
       }}
       {...props}
     >
-      <Button
+      <summary
         ref={triggerRef}
-        type="button"
-        variant="ghost"
-        size="none"
-        iconOnly
-        aria-expanded={isOpen}
         aria-controls={panelId}
         aria-label={`帳號選單，${user.name}`}
-        onClick={() => setMenuState((current) => ({
-          pathname,
-          isOpen: current.pathname !== pathname || !current.isOpen,
-        }))}
-        className="size-11 rounded-full p-0.5"
+        className="btn ghost inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-full p-0.5 [&::-webkit-details-marker]:hidden"
       >
         <UserAvatar
           user={user}
           className="size-9 rounded-full border border-(--border-default)"
         />
-      </Button>
+      </summary>
 
-      {isOpen ? (
-        <div
+      <div
           id={panelId}
           aria-label="帳號選單"
           className="card absolute right-0 top-[calc(100%+0.5rem)] z-50 flex max-h-[min(70dvh,32rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 overflow-y-auto rounded-2xl p-1.5 shadow-(--shadow-card)"
@@ -156,7 +149,6 @@ export function UserMenu({
             登出
           </LogoutButton>
         </div>
-      ) : null}
-    </div>
+      </details>
   );
 }

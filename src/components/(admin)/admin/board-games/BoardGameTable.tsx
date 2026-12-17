@@ -9,7 +9,7 @@ import type { BoardGamesQuery } from "@/app/(admin)/admin/board-games/types";
 import { BoardGameStatusBadge } from "@/components/(admin)/admin/board-games/BoardGameStatusBadge";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
 import { AdminBulkActionBar } from "@/components/(admin)/admin/AdminBulkActionBar";
-import { AdminMobileBulkModeButton } from "@/components/(admin)/admin/AdminMobileBulkModeButton";
+import { AdminCardSelectionActions } from "@/components/(admin)/admin/AdminCardSelectionActions";
 import { AdminSelectionCheckbox } from "@/components/(admin)/admin/AdminSelectionCheckbox";
 import { SortableTableHeader } from "@/components/(admin)/admin/SortableTableHeader";
 import { BoardGameImage } from "@/components/BoardGameImage";
@@ -29,10 +29,12 @@ import {
   TableRow,
 } from "@/components/ui/Table";
 import { apiClient } from "@/libs/api/client";
+import { useToast } from "@/contexts/ToastContext";
 import type { BoardGameWithCategoryAndLocation } from "@/services/board-games/board-games.types";
 import type { BoardGameCategory, BoardGameLocation } from "@/types/database";
 import { formatDateTime } from "@/utils/date";
 import { useCurrentPageSelection } from "@/hooks/useCurrentPageSelection";
+import { cn } from "@/utils/className";
 
 type Props = React.HTMLAttributes<HTMLDivElement> & {
   boardGames: BoardGameWithCategoryAndLocation[];
@@ -40,6 +42,7 @@ type Props = React.HTMLAttributes<HTMLDivElement> & {
   locations: BoardGameLocation[];
   query: BoardGamesQuery;
   hasFilters?: boolean;
+  summary?: React.ReactNode;
 };
 
 export function BoardGameTable({
@@ -48,10 +51,12 @@ export function BoardGameTable({
   locations,
   query,
   hasFilters = false,
+  summary,
   className,
   ...props
 }: Props) {
   const router = useRouter();
+  const { showToast } = useToast();
   const returnTo = buildAdminListHref(BASE_PATH, query);
   const [selectedBoardGame, setSelectedBoardGame] =
     useState<BoardGameWithCategoryAndLocation | null>(null);
@@ -92,6 +97,7 @@ export function BoardGameTable({
       clearSelection(); setIsBulkDialogOpen(false);
       setBulkFeedback({ tone: "success", message: `已更新 ${response.data.updatedCount} 筆桌遊` });
       router.refresh();
+      showToast("success", `已更新 ${response.data.updatedCount} 款桌遊`);
     } catch (error) {
       setIsBulkDialogOpen(false);
       setBulkFeedback({ tone: "error", message: error instanceof Error ? error.message : "批次更新桌遊失敗，請稍後再試" });
@@ -122,6 +128,7 @@ export function BoardGameTable({
       });
       setSelectedBoardGame(null);
       router.refresh();
+      showToast("success", "桌遊已刪除");
     } catch (caught) {
       setDeleteError(
         caught instanceof Error ? caught.message : "刪除桌遊失敗，請稍後再試。",
@@ -157,15 +164,16 @@ export function BoardGameTable({
   const headerQuery = toQuery(query);
 
   return (
-    <div className={className} {...props}>
+    <div className={cn("space-y-2", className)} {...props}>
       {bulkFeedback ? <FormFeedback error={bulkFeedback.tone === "error" ? bulkFeedback.message : null} success={bulkFeedback.tone === "success" ? bulkFeedback.message : null} className="mb-3" /> : null}
-      <AdminMobileBulkModeButton active={mobileBulkMode} disabled={isMutating} selectedCount={selectedCount} selectionControl={<div className="flex items-center gap-1 text-sm"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有桌遊" />全選本頁</div>} className="mb-2 xl:hidden" onChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }} />
-      {selectedCount > 0 ? (
         <AdminBulkActionBar
-          className="mb-3"
+          summary={summary}
+          mobileMode={mobileBulkMode}
+          onMobileModeChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }}
+          selectPage={<div className="flex items-center gap-1 text-xs whitespace-nowrap"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有桌遊" />全選本頁</div>}
           selectedCount={selectedCount}
           disabled={isMutating}
-          mobilePresentation="panel"
+
           desktopBreakpoint="xl"
           onClear={() => { clearSelection(); setMobileBulkMode(false); }}
         >
@@ -179,9 +187,8 @@ export function BoardGameTable({
           </label>
           <Button size="sm" className="w-full xl:w-auto" disabled={isMutating || !bulkTargetId} onClick={() => setIsBulkDialogOpen(true)}><span className="xl:hidden">套用變更</span><span className="hidden xl:inline">套用</span></Button>
         </AdminBulkActionBar>
-      ) : null}
-      <AdminListSection className="hidden xl:block">
-        <Table className="min-w-[1040px] table-fixed">
+      <AdminListSection scrollLabel="桌遊庫存資料表捲動區" className="hidden xl:block">
+        <Table aria-label="桌遊庫存" className="min-w-[1040px] table-fixed">
           <colgroup>
             <col className="w-12" />
             <col className="w-20" />
@@ -273,12 +280,12 @@ export function BoardGameTable({
       <div className="grid min-w-0 max-w-full gap-3 xl:hidden">
         {boardGames.map((game) => (
           <Card
-            key={game.id}
+            key={game.id} selected={mobileBulkMode && selectedIds.has(game.id)}
             className="w-full min-w-0 max-w-full space-y-2.5 p-3 sm:p-4"
           >
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                {mobileBulkMode ? <AdminSelectionCheckbox checked={selectedIds.has(game.id)} disabled={isMutating} onCheckedChange={(checked) => setGameSelected(game.id, checked)} label={`選取桌遊 ${game.name}`} containerClassName="-mt-1 -ml-1" /> : null}
+
                 <BoardGameImage
                   boardGame={game}
                   className="size-12 shrink-0 rounded-md border border-(--border) object-cover"
@@ -304,11 +311,12 @@ export function BoardGameTable({
             <p className="text-xs text-(--muted)">
               更新：{formatDateTime(game.updated_at)}
             </p>
-            {!mobileBulkMode ? (
-              <div className="border-t border-(--border-muted) pt-3">
-                <BoardGameRowActions boardGame={game} onDelete={openDeleteDialog} returnTo={returnTo} />
-              </div>
-            ) : null}
+            <AdminCardSelectionActions
+              active={mobileBulkMode}
+              checkbox={<AdminSelectionCheckbox showLabel checked={selectedIds.has(game.id)} disabled={isMutating} onCheckedChange={(checked) => setGameSelected(game.id, checked)} label={`選取桌遊 ${game.name}`} />}
+            >
+              <BoardGameRowActions boardGame={game} onDelete={openDeleteDialog} returnTo={returnTo} />
+            </AdminCardSelectionActions>
           </Card>
         ))}
       </div>

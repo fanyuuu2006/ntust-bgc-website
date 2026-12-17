@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
@@ -114,9 +115,8 @@ export const boardGameReviewsRepository = {
       .select("global_rank,review_id,board_game_id,board_game_name,rating,content,created_at,author_id,author_name,author_avatar,author_closed_at,like_count", { count: "exact" });
     if (options.search) query = query.ilike("content", buildIlikePattern(options.search));
 
-    const { data, error, count } = await query
-      .order("global_rank", { ascending: true })
-      .range(from, to);
+    const { data, error, count } = await readCountedRange(query
+      .order("global_rank", { ascending: true }), from, to);
     if (error) throwRepositoryError("取得公開評論排行榜失敗", error);
     return buildPaginationResult(
       (data ?? []) as PublicReviewRankingSource[],
@@ -188,10 +188,9 @@ export const boardGameReviewsRepository = {
       query = query.order("rating", { ascending: sort === "lowest" });
     }
     const ascending = sort === "oldest";
-    const { data, error, count } = await query
+    const { data, error, count } = await readCountedRange(query
       .order("created_at", { ascending })
-      .order("id", { ascending })
-      .range(from, to);
+      .order("id", { ascending }), from, to);
     if (error) throwRepositoryError("查詢公開個人頁評論失敗", error);
     return buildPaginationResult((data ?? []) as unknown as PublicProfileReviewSource[], count, page, pageSize);
   },
@@ -236,10 +235,9 @@ export const boardGameReviewsRepository = {
       query = query.order("rating", { ascending: sort === "lowest" });
     }
     const ascending = sort === "oldest";
-    const { data, error, count } = await query
+    const { data, error, count } = await readCountedRange(query
       .order("created_at", { ascending })
-      .order("id", { ascending })
-      .range(from, to);
+      .order("id", { ascending }), from, to);
     if (error) throwRepositoryError("取得管理端評價失敗", error);
     return buildPaginationResult(data ?? [], count, page, pageSize);
   },

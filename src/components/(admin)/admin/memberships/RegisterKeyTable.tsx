@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AdminBulkActionBar } from "@/components/(admin)/admin/AdminBulkActionBar";
-import { AdminMobileBulkModeButton } from "@/components/(admin)/admin/AdminMobileBulkModeButton";
+import { AdminCardSelectionActions } from "@/components/(admin)/admin/AdminCardSelectionActions";
 import { AdminSelectionCheckbox } from "@/components/(admin)/admin/AdminSelectionCheckbox";
 import { QueryEmptyState } from "@/components/query/QueryEmptyState";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
@@ -24,17 +24,21 @@ import type { MembershipRegisterKeyWithAcademicYear } from "@/services/membershi
 import { formatAdminDateTime } from "@/utils/date";
 import { useCurrentPageSelection } from "@/hooks/useCurrentPageSelection";
 import { RegisterKeyStatusBadge } from "./RegisterKeyStatusBadge";
+import { useToast } from "@/contexts/ToastContext";
 
 type RegisterKeyTableProps = {
   registerKeys: MembershipRegisterKeyWithAcademicYear[];
   hasFilters?: boolean;
+  summary?: React.ReactNode;
 };
 
 export function RegisterKeyTable({
   registerKeys,
   hasFilters = false,
+  summary,
 }: RegisterKeyTableProps) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [pendingRevocation, setPendingRevocation] =
     useState<MembershipRegisterKeyWithAcademicYear | null>(null);
@@ -74,7 +78,7 @@ export function RegisterKeyTable({
 
     try {
       await navigator.clipboard.writeText(values.join("\n"));
-      setFeedback(`已複製 ${values.length} 組社員註冊序號。`);
+      showToast("success", `已複製 ${values.length} 組社員註冊序號`);
     } catch {
       setFeedback("無法複製已選取的社員註冊序號，請稍後再試。");
     }
@@ -83,7 +87,7 @@ export function RegisterKeyTable({
   async function copyRegisterKey(registerKey: string) {
     try {
       await navigator.clipboard.writeText(registerKey);
-      setFeedback("社員註冊序號已複製。");
+      showToast("success", "已複製社員註冊序號");
     } catch {
       setFeedback("無法複製社員註冊序號，請手動複製。");
     }
@@ -106,7 +110,7 @@ export function RegisterKeyTable({
         throw new Error(body.message ?? "撤銷社員註冊序號失敗，請稍後再試。");
       }
 
-      setFeedback("社員註冊序號已撤銷。");
+      showToast("success", "社員註冊序號已撤銷");
       setRegisterKeySelected(pendingRevocation.id, false);
       setPendingRevocation(null);
       router.refresh();
@@ -140,7 +144,7 @@ export function RegisterKeyTable({
       );
       clearSelection();
       setIsBulkRevokeDialogOpen(false);
-      setFeedback(`已撤銷 ${response.data.revokedCount} 組社員註冊序號。`);
+      showToast("success", `已撤銷 ${response.data.revokedCount} 組社員註冊序號`);
       router.refresh();
     } catch (error) {
       setIsBulkRevokeDialogOpen(false);
@@ -182,13 +186,14 @@ export function RegisterKeyTable({
         </p>
       ) : null}
 
-      <AdminMobileBulkModeButton active={mobileBulkMode} disabled={isRevoking} selectedCount={selectedCount} selectionControl={<div className="flex items-center gap-1 text-sm"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isRevoking} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有社員註冊序號" />全選本頁</div>} onChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }} />
-
-      {selectedCount > 0 ? (
         <AdminBulkActionBar
+          summary={summary}
+          mobileMode={mobileBulkMode}
+          onMobileModeChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }}
+          selectPage={<div className="flex items-center gap-1 text-xs whitespace-nowrap"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isRevoking} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有社員註冊序號" />全選本頁</div>}
           selectedCount={selectedCount}
           disabled={isRevoking}
-          mobilePresentation="inline"
+
           onClear={() => { clearSelection(); setMobileBulkMode(false); }}
           notice={selectedCount > selectedAvailableCount ? `已選取 ${selectedCount} 筆，其中 ${selectedAvailableCount} 筆可撤銷；請取消不可撤銷的項目後再試。` : undefined}
         >
@@ -213,20 +218,13 @@ export function RegisterKeyTable({
           批次撤銷
         </Button>
         </AdminBulkActionBar>
-      ) : null}
 
       <div className="grid gap-2.5 lg:hidden">
         {registerKeys.map((registerKey) => (
-          <Card key={registerKey.id} className="min-w-0 p-3 sm:p-4">
+          <Card key={registerKey.id} selected={mobileBulkMode && selectedIds.has(registerKey.id)} className="min-w-0 p-3 sm:p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                {mobileBulkMode ? <AdminSelectionCheckbox
-                  checked={selectedIds.has(registerKey.id)}
-                  disabled={isRevoking}
-                  onCheckedChange={(checked) => setRegisterKeySelected(registerKey.id, checked)}
-                  label={`選取社員註冊序號 ${registerKey.register_key}`}
-                  containerClassName="-mt-1 -ml-1"
-                /> : null}
+
                 <span className="min-w-0">
                 <p className="break-all font-mono text-xs text-(--text-primary)">
                   {registerKey.register_key}
@@ -242,21 +240,31 @@ export function RegisterKeyTable({
             <p className="mt-3 text-xs text-(--text-muted)">
               建立於 {formatAdminDateTime(registerKey.created_at)}
             </p>
-            {!mobileBulkMode ? (
+            <AdminCardSelectionActions
+              active={mobileBulkMode}
+              className="mt-3"
+              checkbox={
+                <AdminSelectionCheckbox showLabel
+                  checked={selectedIds.has(registerKey.id)}
+                  disabled={isRevoking}
+                  onCheckedChange={(checked) => setRegisterKeySelected(registerKey.id, checked)}
+                  label={`選取社員註冊序號 ${registerKey.register_key}`}
+                />
+              }
+            >
               <RegisterKeyActions
                 registerKey={registerKey}
                 isRevoking={isRevoking}
                 onCopy={copyRegisterKey}
                 onRevoke={setPendingRevocation}
-                className="mt-3 border-t border-(--border-muted) pt-3"
               />
-            ) : null}
+            </AdminCardSelectionActions>
           </Card>
         ))}
       </div>
 
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[760px]">
+      <AdminListSection scrollLabel="社員註冊序號資料表捲動區" className="hidden lg:block">
+        <Table aria-label="社員註冊序號" className="min-w-[760px]">
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">

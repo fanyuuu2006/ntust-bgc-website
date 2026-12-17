@@ -1,6 +1,6 @@
 import { cn } from "@/utils/className";
 
-type CardProps = React.HTMLAttributes<HTMLDivElement> & {
+type CardProps = React.ComponentProps<"div"> & {
   surface?: "default" | "subtle" | "elevated";
   interactive?: boolean;
   selected?: boolean;

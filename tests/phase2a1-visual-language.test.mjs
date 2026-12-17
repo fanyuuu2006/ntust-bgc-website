@@ -31,14 +31,16 @@ test("text actions keep navigation semantics without boxed button treatment", as
 });
 
 test("contextual controls use ghost or outline rather than the retired secondary role", async () => {
-  const [mobileNavigation, boardGameToolbar, boardGameFilters] = await Promise.all([
+  const [mobileNavigation, boardGameToolbar, boardGameFilters, popover] = await Promise.all([
     readSource("src/components/Header/MobileNavigation.tsx"),
     readSource("src/components/(public)/board-games/BoardGameSearchForm.tsx"),
     readSource("src/components/(public)/board-games/BoardGameFilterDisclosure.tsx"),
+    readSource("src/components/ui/AnchoredPopover.tsx"),
   ]);
 
-  assert.match(mobileNavigation, /variant="ghost"/);
-  assert.match(boardGameFilters, /variant="outline"/);
+  assert.match(mobileNavigation, /<summary[\s\S]*?className="btn ghost/);
+  assert.match(boardGameFilters, /<QueryFilterDisclosure/);
+  assert.match(popover, /variant="outline"/);
   assert.match(boardGameToolbar, /<Button type="submit" variant="primary"/);
   assert.doesNotMatch(boardGameToolbar + boardGameFilters, /secondary/);
 });

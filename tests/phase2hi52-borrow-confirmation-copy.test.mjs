@@ -33,7 +33,8 @@ test("confirmation actions and safe focus behavior remain unchanged", async () =
   assert.match(form, /size="sm"/);
   assert.match(form, /confirmLabel="確認申請"/);
   assert.match(form, /onConfirm=\{handleSubmit\}/);
-  assert.match(dialog, /flex flex-col-reverse[^"\n]*sm:flex-row sm:justify-end/);
+  assert.match(dialog, /flex flex-wrap justify-end/);
+  assert.match(dialog, /取消[\s\S]*?onClick=\{onConfirm\}/);
   assert.match(dialog, /variant="outline"[\s\S]*?autoFocus[\s\S]*?>\s*取消/);
   assert.match(dialog, /closeDisabled=\{isSubmitting\}/);
 });

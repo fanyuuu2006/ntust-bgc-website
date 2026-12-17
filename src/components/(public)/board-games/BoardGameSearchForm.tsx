@@ -24,6 +24,7 @@ type BoardGameSearchFormProps = {
   locations: BoardGameLocation[];
   query: BoardGamesQuery;
   pageSize: number;
+  showClearConditions: boolean;
 };
 
 export function BoardGameSearchForm({
@@ -31,6 +32,7 @@ export function BoardGameSearchForm({
   locations,
   query,
   pageSize,
+  showClearConditions,
 }: BoardGameSearchFormProps) {
   const hasFilters = Boolean(
     query.search ||
@@ -134,16 +136,16 @@ export function BoardGameSearchForm({
         </label>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--text-muted)">
-        {hasFilters ? (
+      {hasFilters && showClearConditions ? (
+        <div className="text-sm">
           <Link
             href={BASE_PATH}
             className="font-medium text-(--action) hover:text-(--action-hover) hover:underline"
           >
             清除條件
           </Link>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

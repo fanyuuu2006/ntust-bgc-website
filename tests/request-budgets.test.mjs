@@ -39,6 +39,7 @@ const row = {
   last_accessed_at: new Date().toISOString(), title: "fixture",
   completed_borrow_count: 1, password_hash: "fixture", inventory_number: 1,
   check_in_opens_at: "2020-01-01", check_in_closes_at: "2030-01-01",
+  publication_status: "published", cancelled_at: null,
 };
 const { createSupabaseFetch } = load("src/libs/supabase/fetch.ts");
 async function dataApiFixture(input, init) {
@@ -136,7 +137,7 @@ test('B3 borrowed/approved/pending preserve independent bounds and narrow relate
     assert.equal(q.get('user_id'), `eq.${id}`);
     assert.equal(q.get('status'), `eq.${status}`);
     assert.equal(q.get('limit'), '3');
-    assert.equal(q.get('order'), `${index === 0 ? 'due_at' : 'created_at'}.asc`);
+    assert.equal(q.get('order'), `${index === 0 ? 'due_at' : 'created_at'}.asc,id.asc`);
     assert.match(q.get('select'), /board_game:board_games\(id,name,inventory_number,image\)/);
     assert.doesNotMatch(q.get('select'), /\*|rich_description|approved_by_user_id/);
     assert.ok(!request.headers.some(([key, value]) => key === 'prefer' && value.includes('count')));
@@ -151,10 +152,10 @@ test('B3 personal borrowings retain count, search/filter/pagination; events omit
   assert.equal(q.get('limit'), '12');
   assert.equal(q.get('status'), 'in.(pending,approved)');
   assert.equal(q.get('board_game_id'), `in.(${id})`);
-  assert.equal(q.get('order'), 'created_at.desc');
+  assert.equal(q.get('order'), 'created_at.desc,id.asc');
   assert.ok(requests[1].headers.some(([key, value]) => key === 'prefer' && value.includes('count=exact')));
   await measure(() => e.getSelfCheckInEventsForUser(id));
-  assert.deepEqual(requests.map(r => new URLSearchParams(r.query).get('select')), ['id,name,start_time,end_time', 'event_id']);
+  assert.deepEqual(requests.map(r => new URLSearchParams(r.query).get('select')), ['id,name,start_time,end_time,publication_status,cancelled_at', 'event_id']);
 });
 
 test('B1 reduced cold request budgets', async () => {
@@ -218,7 +219,7 @@ test('admin result query retains management fields, filters and pagination witho
     assert.equal(q.get('category_id'), `in.(${id})`);
     assert.equal(q.get('location_id'), `in.(${id})`);
     assert.equal(q.get('status'), 'eq.available');
-    assert.equal(q.get('order'), 'inventory_number.asc');
+    assert.equal(q.get('order'), 'inventory_number.asc,id.asc');
     assert.equal(q.get('offset'), '10');
     assert.equal(q.get('limit'), '10');
 });

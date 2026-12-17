@@ -1,8 +1,9 @@
 import { HeadingSection } from "@/components/(admin)/admin/HeadingSection";
 import { AdminBreadcrumbs } from "@/components/(admin)/admin/AdminBreadcrumbs";
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { PurchaseSuggestionList } from "@/components/(admin)/admin/purchase-suggestions/PurchaseSuggestionList";
 import { PaginatedCollection } from "@/components/Pagination/PaginatedCollection";
+import { PaginationSummary } from "@/components/Pagination/PaginationSummary";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { ImmediateQuerySelect } from "@/components/query/ImmediateQuerySelect";
 import { Button } from "@/components/ui/Button";
@@ -23,7 +24,7 @@ async function AdminPurchaseSuggestionsPage({ searchParams }: {
       <AdminToolbar aria-label="桌遊購入建議搜尋與篩選">
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <form
-            className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+            className={adminSearchRowClassName}
             action={BASE_PATH}
             method="get"
             aria-label="搜尋桌遊推薦"
@@ -37,7 +38,7 @@ async function AdminPurchaseSuggestionsPage({ searchParams }: {
             />
             <input type="hidden" name="status" value={query.status} />
             <input type="hidden" name="pageSize" value={query.pageSize} />
-            <Button type="submit" variant="primary" className="hidden w-auto sm:inline-flex">搜尋</Button>
+            <Button type="submit" variant="primary" className="w-auto">搜尋</Button>
           </form>
           <ImmediateQuerySelect
             basePath={BASE_PATH}
@@ -54,6 +55,7 @@ async function AdminPurchaseSuggestionsPage({ searchParams }: {
         </div>
       </AdminToolbar>
       <PaginatedCollection
+        summary={null}
         {...result}
         basePath={BASE_PATH}
         query={{ status: query.status, search: query.search }}
@@ -61,7 +63,12 @@ async function AdminPurchaseSuggestionsPage({ searchParams }: {
         itemLabel="筆推薦"
         paginationClassName="p-4"
       >
-        <PurchaseSuggestionList key={JSON.stringify(query)} items={result.data} hasQuery={Boolean(query.search || query.status !== "all" || query.page > 1)} />
+        <PurchaseSuggestionList
+          summary={<PaginationSummary {...result} unit="筆推薦" />}
+          key={JSON.stringify(query)}
+          items={result.data}
+          hasQuery={Boolean(query.search || query.status !== "all" || query.page > 1)}
+        />
       </PaginatedCollection>
     </section>
   </>;

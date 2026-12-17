@@ -1,12 +1,13 @@
 import { withServerErrorReference } from "@/libs/observability/server-render";
 import { buildAdminListHref, buildAdminReturnHref } from "@/utils/admin-return";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminMobileSort } from "@/components/(admin)/admin/AdminMobileSort";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { ImmediateQuerySelect } from "@/components/query/ImmediateQuerySelect";
 import { PreservedQueryFields } from "@/components/query/PreservedQueryFields";
 import { QueryEmptyState } from "@/components/query/QueryEmptyState";
-import { HeadingSection } from "@/components/(admin)/admin/HeadingSection";
+import { HeadingSection, adminPageGutter } from "@/components/(admin)/admin/HeadingSection";
 import { AdminBreadcrumbs } from "@/components/(admin)/admin/AdminBreadcrumbs";
 import { SortableTableHeader } from "@/components/(admin)/admin/SortableTableHeader";
 import { PaginatedCollection } from "@/components/Pagination/PaginatedCollection";
@@ -48,6 +49,7 @@ type Props = {
 
 const BASE_PATH = "/admin/users";
 const SORT_FIELDS = ["name", "created_at"] as const;
+const SORT_LABELS = { name: "使用者名稱", created_at: "建立時間" } as const;
 const MISSING_VALUE = "尚未填寫";
 
 async function AdminUsersPage({ searchParams }: Props) {
@@ -98,6 +100,14 @@ async function AdminUsersPage({ searchParams }: Props) {
   const clearSearchHref = clearSearchParams.size
     ? BASE_PATH + "?" + clearSearchParams
     : BASE_PATH;
+  const returnTo = buildAdminListHref(BASE_PATH, {
+    search: query.search,
+    emailVerification: query.emailVerification,
+    page: page > 1 ? page : undefined,
+    pageSize: pageSize !== 20 ? pageSize : undefined,
+    orderBy: orderBy !== "created_at" ? orderBy : undefined,
+    orderDirection: orderDirection !== "desc" ? orderDirection : undefined,
+  });
 
   return (
     <>
@@ -106,13 +116,13 @@ async function AdminUsersPage({ searchParams }: Props) {
         breadcrumb={<AdminBreadcrumbs items={[{ href: "/admin", label: "管理總覽" }, { label: "使用者管理" }]} />}
         title="使用者管理"
         description="管理網站帳號與個人基本資料。"
-        actions={<AdminExportMenu domain="users" query={query} />}
+        actions={<AdminExportMenu domain="users" />}
       />
 
-      <section className="space-y-3 px-4 pb-6 sm:px-6 lg:px-8">
-        <AdminToolbar className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-[minmax(0,1fr)_11rem] md:items-center">
+      <section className={`${adminPageGutter} space-y-3 pb-6`}>
+        <AdminToolbar className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 lg:grid-cols-[minmax(0,1fr)_11rem]">
           <form
-            className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+            className={`${adminSearchRowClassName} col-span-full lg:col-span-1`}
             aria-label="搜尋使用者"
           >
             <PreservedQueryFields query={query} ownedKeys={["search"]} />
@@ -140,6 +150,7 @@ async function AdminUsersPage({ searchParams }: Props) {
             <option value="verified">已驗證</option>
             <option value="unverified">尚未驗證</option>
           </ImmediateQuerySelect>
+          <AdminMobileSort action={BASE_PATH} query={query} fields={SORT_LABELS} />
         </AdminToolbar>
 
         <PaginatedCollection page={page} pageSize={pageSize} total={users.total} totalPages={users.totalPages} basePath={BASE_PATH} pageSizeOptions={[10, 20, 50, 100]} query={query} paginationClassName="p-4">
@@ -171,9 +182,7 @@ async function AdminUsersPage({ searchParams }: Props) {
                       className="flex-1"
                     />
                     <div className="shrink-0">
-                      <EmailVerificationBadge
-                        verifiedAt={user.email_verified_at} closedAt={user.closed_at}
-                      />
+                      <EmailVerificationBadge verifiedAt={user.email_verified_at} closedAt={user.closed_at} />
                     </div>
                   </div>
                   <p className="min-w-0 wrap-anywhere text-sm text-(--text-muted)">
@@ -192,7 +201,7 @@ async function AdminUsersPage({ searchParams }: Props) {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="min-w-0 text-xs text-(--text-muted)">建立於 {formatDateTime(user.created_at)}</p>
                     <ButtonLink
-                      href={buildAdminReturnHref(`/admin/users/${user.id}`, buildAdminListHref("/admin/users", { ...query, page, pageSize }), "/admin/users")}
+                      href={buildAdminReturnHref(`/admin/users/${user.id}`, returnTo, BASE_PATH)}
                       variant="outline"
                       size="sm"
                     >
@@ -203,12 +212,12 @@ async function AdminUsersPage({ searchParams }: Props) {
               ))}
             </div>
 
-            <AdminListSection className="hidden lg:block">
-              <Table className="min-w-272">
+            <AdminListSection scrollLabel="使用者資料表捲動區" className="hidden lg:block">
+              <Table aria-label="使用者" className="min-w-272">
                 <TableHeader>
                   <TableRow>
                     <SortableTableHeader
-                      label="使用者名稱"
+                      label={SORT_LABELS.name}
                       column="name"
                       basePath={BASE_PATH}
                       query={query}
@@ -218,7 +227,7 @@ async function AdminUsersPage({ searchParams }: Props) {
                     <TableHead>學號</TableHead>
                     <TableHead>系所／年級</TableHead>
                     <SortableTableHeader
-                      label="建立時間"
+                      label={SORT_LABELS.created_at}
                       column="created_at"
                       basePath={BASE_PATH}
                       query={query}
@@ -261,11 +270,7 @@ async function AdminUsersPage({ searchParams }: Props) {
                         {formatDateTime(user.created_at)}
                       </TableCell>
                       <TableCell className="text-right">
-                        <ButtonLink
-                          href={buildAdminReturnHref(`/admin/users/${user.id}`, buildAdminListHref("/admin/users", { ...query, page, pageSize }), "/admin/users")}
-                          variant="outline"
-                          size="sm"
-                        >
+                        <ButtonLink href={buildAdminReturnHref(`/admin/users/${user.id}`, returnTo, BASE_PATH)} variant="outline" size="sm">
                           查看
                         </ButtonLink>
                       </TableCell>

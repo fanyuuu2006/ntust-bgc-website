@@ -17,11 +17,13 @@ test("admin breadcrumbs expose semantic parent navigation", async () => {
   assert.match(source, /shrink-0/);
 });
 
-test("user detail uses returnTo in breadcrumbs instead of a duplicate return action", async () => {
+test("user detail keeps a single parent link with validated list state", async () => {
   const source = await readSource("src/app/(admin)/admin/users/[id]/page.tsx");
   assert.match(source, /<AdminBreadcrumbs/);
-  assert.match(source, /\{ href: returnTo, label:/);
-  assert.doesNotMatch(source, /<ButtonLink href=\{returnTo\}/);
+  assert.match(source, /const userList = "\/admin\/users"/);
+  assert.match(source, /\{ href: returnTo, label: "使用者管理" \}/);
+  assert.match(source, /getAdminReturnPath\(search\.returnTo, userList\)/);
+  assert.doesNotMatch(source, /返回原使用者列表/);
 });
 
 test("admin detail breadcrumbs preserve existing safe return paths and actions", async () => {
@@ -32,17 +34,19 @@ test("admin detail breadcrumbs preserve existing safe return paths and actions",
   assert.match(boardGameEdit, /getAdminReturnPath/);
   assert.match(boardGameEdit, /<AdminBreadcrumbs/);
   assert.match(boardGameEdit, /查看公開頁面/);
-  assert.doesNotMatch(boardGameEdit, /<ButtonLink href=\{returnTo\} variant="outline">/);
+  assert.match(boardGameEdit, /href: fromBorrowings \? "\/admin\/board-games" : returnTo/);
+  assert.match(boardGameEdit, /<BoardGameForm\s+returnTo=\{returnTo\}/);
+  assert.doesNotMatch(boardGameEdit, /返回借用管理/);
   assert.match(eventDetail, /getAdminReturnPath/);
-  assert.match(eventDetail, /<AdminBreadcrumbs/);
-  assert.match(eventDetail, /<AttendanceActions/);
+  assert.match(eventDetail, /EventDetailHeader/);
   assert.doesNotMatch(eventDetail, /href=\{returnTo\}[^>]*>返回活動管理/);
 });
 
-test("public board game breadcrumbs preserve the normalized return path", async () => {
+test("public board game breadcrumbs and contextual navigation have independent destinations", async () => {
   const source = await readSource("src/app/(public)/board-games/[id]/page.tsx");
   assert.match(source, /normalizeBoardGameReturnTo/);
-  assert.match(source, /href: returnTo, label:/);
+  assert.match(source, /href: BOARD_GAME_LIST_PATH, label:/);
+  assert.match(source, /href=\{contextualReturn\.href\}/);
   assert.match(source, /returnTo:/);
 });
 

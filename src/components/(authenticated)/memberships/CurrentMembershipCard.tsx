@@ -1,4 +1,5 @@
 import { BadgeCheck } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { MembershipStatusBadge } from "@/components/MembershipStatusBadge";
 import { Card } from "@/components/ui/Card";
@@ -8,8 +9,10 @@ import { MEMBERSHIP_TYPE_LABEL } from "@/utils/membership";
 
 export function CurrentMembershipCard({
   membership,
+  children,
 }: {
   membership: MembershipWithAcademicYear;
+  children?: ReactNode;
 }) {
   const academicYear = membership.academic_year?.year ?? "—";
 
@@ -19,7 +22,7 @@ export function CurrentMembershipCard({
         <div>
           <p className="flex items-center gap-2 text-sm font-medium text-(--interactive-primary)">
             <BadgeCheck aria-hidden="true" className="size-4" />
-            目前社員資格
+            本學年度社員資格
           </p>
           <h2 className="mt-3 text-2xl font-semibold text-(--text-primary) sm:text-3xl">
             {academicYear} 學年度
@@ -39,6 +42,7 @@ export function CurrentMembershipCard({
           </p>
         ) : null}
       </div>
+      {children ? <div className="mt-5 border-t border-(--border-muted) pt-4">{children}</div> : null}
     </Card>
   );
 }

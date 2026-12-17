@@ -2,6 +2,7 @@ import { RichTextRenderer } from "@/components/RichTextRenderer";
 import { storedDescription } from "@/libs/rich-content/description";
 import { withServerErrorReference } from "@/libs/observability/server-render";
 import type { Metadata } from "next";
+import { ChevronLeft } from "lucide-react";
 
 import { BoardGameBorrowingPanel } from "@/components/(public)/board-games/BoardGameBorrowingPanel";
 import { BoardGameStatusBadge } from "@/components/(public)/board-games/BoardGameStatusBadge";
@@ -9,6 +10,7 @@ import { BoardGameImage } from "@/components/BoardGameImage";
 import { BoardGameReviews } from "@/components/(public)/board-games/BoardGameReviews";
 import { ReviewAuthorAction } from "@/components/(public)/board-games/ReviewAuthorAction";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { ButtonLink } from "@/components/ui/Button";
 import {
   createMetadataDescription,
   createMetadataTitle,
@@ -23,7 +25,7 @@ import { buildQueryString } from "@/utils/url";
 import { redirect } from "next/navigation";
 import { getBoardGameDetail } from "./board-game-detail";
 import { normalizeBoardGameReviewQuery, shouldCorrectReviewPermalink, type BoardGameReviewSearchParams } from "./review-query";
-import { normalizeBoardGameReturnTo } from "@/libs/board-game-return";
+import { BOARD_GAME_LIST_PATH, getBoardGameReturnLink, normalizeBoardGameReturnTo } from "@/libs/board-game-return";
 import { createPublicMetadata } from "@/libs/seo";
 import { StructuredData } from "@/components/StructuredData";
 import { siteConfigs } from "@/libs/siteConfigs";
@@ -70,11 +72,9 @@ async function BoardGameDetailPage({
   const boardGame = await getBoardGameDetail(id);
   const rawSearchParams = (await searchParams) ?? {};
   const reviewQuery = normalizeBoardGameReviewQuery(rawSearchParams);
-  const returnTo = normalizeBoardGameReturnTo(
-    Array.isArray(rawSearchParams.returnTo)
-      ? rawSearchParams.returnTo[0]
-      : rawSearchParams.returnTo,
-  );
+  const returnTo = normalizeBoardGameReturnTo(rawSearchParams.returnTo);
+  const contextualReturn = getBoardGameReturnLink(returnTo);
+  const preservedReturn = contextualReturn ? returnTo : undefined;
 
   const [viewer, reviewAggregate, targetLocation] = await Promise.all([
     resolvePublicViewer(),
@@ -98,6 +98,7 @@ async function BoardGameDetailPage({
         review: targetLocation.reviewId,
         reviewSort: "newest",
         reviewPage: targetLocation.page,
+        returnTo: preservedReturn,
       })}#review-${targetLocation.reviewId}`);
     }
   }
@@ -110,7 +111,7 @@ async function BoardGameDetailPage({
       reviewSearch: reviewQuery.search,
       reviewRating: reviewQuery.rating,
       reviewSort: reviewQuery.sort === "popular" ? undefined : reviewQuery.sort,
-      returnTo: returnTo === "/board-games" ? undefined : returnTo,
+      returnTo: preservedReturn,
     })}`);
   }
 
@@ -144,7 +145,13 @@ async function BoardGameDetailPage({
       />
       <div className="container">
         <div className="mx-auto max-w-6xl">
-          <Breadcrumbs items={[{ href: "/", label: "首頁" }, { href: returnTo, label: "桌遊" }, { label: boardGame.name }]} />
+          <Breadcrumbs items={[{ href: "/", label: "首頁" }, { href: BOARD_GAME_LIST_PATH, label: "桌遊" }, { label: boardGame.name }]} />
+          {contextualReturn ? (
+            <ButtonLink href={contextualReturn.href} variant="text" size="sm" className="mt-2 min-h-11 px-0 text-sm">
+              <ChevronLeft aria-hidden="true" className="size-4" />
+              {contextualReturn.label}
+            </ButtonLink>
+          ) : null}
 
           <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2 lg:items-start lg:gap-8">
             <div
@@ -230,7 +237,7 @@ async function BoardGameDetailPage({
             query={effectiveReviewQuery}
             targetReviewId={targetLocation?.reviewId}
             targetUnavailable={targetUnavailable}
-            returnTo={returnTo === "/board-games" ? undefined : returnTo}
+            returnTo={preservedReturn}
             likeEligibility={viewer.status === "unavailable" ? "unavailable" : !user ? "anonymous" : !user.email_verified_at ? "unverified" : "verified"}
             authorAction={<ReviewAuthorAction boardGameId={boardGame.id} ownReview={ownReview} eligibility={viewer.status === "unavailable" ? "unavailable" : !user ? "anonymous" : !user.email_verified_at ? "unverified" : "verified"} />}
           />

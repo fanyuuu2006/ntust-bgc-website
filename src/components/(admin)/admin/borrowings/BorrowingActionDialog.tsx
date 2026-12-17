@@ -96,9 +96,9 @@ export function BorrowingActionDialog({
           : "請確認借用紀錄與操作內容。"
       }
       closeDisabled={isSubmitting}
-      contentClassName="max-h-[75dvh] overflow-hidden p-0"
+      contentClassName="flex min-h-0 flex-col overflow-hidden p-0 sm:p-0"
     >
-      <div className="flex max-h-[75dvh] min-h-0 flex-col">
+      <div className="flex min-h-0 flex-col">
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <section aria-labelledby={`${id}-details-title`}>
             <div className="mb-2 flex items-center justify-between gap-3">
@@ -176,7 +176,7 @@ export function BorrowingActionDialog({
           </p>
           <FormFeedback error={error} />
         </div>
-        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-(--border-default) bg-(--surface-elevated) p-4 sm:flex-row sm:justify-end sm:p-5">
+        <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-(--border-default) p-4">
           <Button
             type="button"
             variant="outline"

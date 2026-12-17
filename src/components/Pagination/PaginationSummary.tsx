@@ -22,8 +22,8 @@ export function PaginationSummary({ page, pageSize, total, totalPages, unit = "�
     <p className={cn("min-w-0 text-sm tabular-nums text-(--text-muted)", className)} {...rest}>
       {summary.paginated ? (
         <>
-          {summary.start > 0 ? <span className="hidden sm:inline">顯示 {summary.start}–{summary.end}，</span> : null}
-          共 {summary.total} {unit} · 第 {summary.page} / {summary.totalPages} 頁
+          {summary.start > 0 ? <span>顯示 {summary.start}–{summary.end}，</span> : null}
+          共 {summary.total} {unit}
         </>
       ) : <>共 {summary.total} {unit}</>}
     </p>

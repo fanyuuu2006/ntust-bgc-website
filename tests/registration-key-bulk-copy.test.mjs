@@ -44,6 +44,7 @@ async function withTable(
 ) {
   const dom = new JSDOM('<div id="app"></div>', { url: "https://example.test" });
   const writes = [];
+  const toasts = [];
   const requests = [];
   const refreshes = [];
   Object.defineProperty(dom.window.navigator, "clipboard", {
@@ -107,6 +108,9 @@ async function withTable(
               )
             : null,
       },
+      "@/contexts/ToastContext": {
+        useToast: () => ({ showToast: (...toast) => toasts.push(toast) }),
+      },
     },
   );
 
@@ -118,6 +122,7 @@ async function withTable(
       writes,
       requests,
       refreshes,
+      toasts,
       RegisterKeyTable,
     });
   } finally {
@@ -135,7 +140,7 @@ async function withTable(
 const click = (element) => act(async () => element.click());
 
 test("current-page selection exposes mixed state and copies unique keys in visible order", async () => {
-  await withTable(async ({ host, root, writes, RegisterKeyTable }) => {
+  await withTable(async ({ host, root, writes, toasts, RegisterKeyTable }) => {
     await act(async () =>
       root.render(createElement(RegisterKeyTable, { registerKeys })),
     );
@@ -172,7 +177,7 @@ test("current-page selection exposes mixed state and copies unique keys in visib
 
     await click(copyButton);
     assert.deepEqual(writes, ["KEY-ALPHA\nKEY-BETA"]);
-    assert.match(host.textContent, /已複製 2 組社員註冊序號/);
+    assert.deepEqual(toasts, [["success", "已複製 2 組社員註冊序號"]]);
 
     await click(clearButton);
     assert.doesNotMatch(host.textContent, /已選取 0 筆/);
@@ -221,16 +226,15 @@ test("selection is shared by desktop and mobile controls and resets with collect
   });
 });
 
-test("mobile selection mode removes row actions from the DOM and restores them on exit", async () => {
+test("mobile selection keeps the action footprint while disabling hidden row actions", async () => {
   await withTable(async ({ host, root, RegisterKeyTable }) => {
     await act(async () =>
       root.render(createElement(RegisterKeyTable, { registerKeys })),
     );
 
-    const actionCount = (label) =>
-      [...host.querySelectorAll("button")].filter(
-        (button) => button.textContent === label,
-      ).length;
+    const actions = (label) =>
+      [...host.querySelectorAll("button")].filter((button) => button.textContent === label);
+    const actionCount = (label) => actions(label).filter((button) => !button.closest("[inert]")).length;
     const modeButton = () =>
       [...host.querySelectorAll("button")].find((button) =>
         ["選取", "完成"].includes(button.textContent),
@@ -245,6 +249,8 @@ test("mobile selection mode removes row actions from the DOM and restores them o
     assert.equal(modeButton().textContent, "完成");
     assert.ok(actionCount("複製") < copyCount);
     assert.ok(actionCount("撤銷") < revokeCount);
+    assert.equal(actions("複製").length, copyCount);
+    assert.equal(actions("撤銷").length, revokeCount);
     assert.equal(
       host.querySelectorAll(
         'input[aria-label^="選取社員註冊序號 "]',
@@ -283,7 +289,7 @@ test("clipboard failure keeps the selection and reports a recoverable error", as
 
 test("bulk revoke accepts only an all-available selection and preserves visible order", async () => {
   await withTable(
-    async ({ host, root, requests, refreshes, RegisterKeyTable }) => {
+    async ({ host, root, requests, refreshes, toasts, RegisterKeyTable }) => {
       await act(async () =>
         root.render(createElement(RegisterKeyTable, { registerKeys })),
       );
@@ -313,7 +319,7 @@ test("bulk revoke accepts only an all-available selection and preserves visible 
         action: "revoke",
         ids: ["key-1", "key-2"],
       });
-      assert.match(host.textContent, /已撤銷 2 組社員註冊序號/);
+      assert.deepEqual(toasts, [["success", "已撤銷 2 組社員註冊序號"]]);
       assert.doesNotMatch(host.textContent, /已選取 0 筆/);
       assert.equal(refreshes.length, 1);
     },
@@ -394,7 +400,7 @@ test("registration-key bulk controls use wrapping inline actions on mobile", asy
     "utf8",
   );
 
-  assert.match(source, /mobilePresentation="inline"/);
+  assert.match(source, /mobileMode=\{mobileBulkMode\}/);
   assert.match(source, /min-w-fit flex-1 lg:flex-none/);
-  assert.doesNotMatch(source, /mobilePresentation="panel"/);
+  assert.match(source, /selectPage=/);
 });

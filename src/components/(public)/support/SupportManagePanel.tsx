@@ -102,7 +102,7 @@ function CreateSupportModal({ open, onClose, onCreated }: {
       title="新增已核對支持"
       description="請先在第三方付款平台確認交易。新增私人紀錄不代表支持者同意公開名稱。"
     >
-      <form onSubmit={addRecord} className="space-y-4">
+      <form method="post" onSubmit={addRecord} className="space-y-4">
         <Field label="付款平台" htmlFor="support-provider" required>
           <Input id="support-provider" required maxLength={40} value={provider} disabled={busy} onChange={(event) => setProvider(event.target.value)} />
         </Field>
@@ -134,6 +134,11 @@ export function ManageSupportRecordModal({ record, onClose, onSaved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const status = getSupportRecordStatus(record);
+
+  function changeConfirmation(action: ConfirmationAction | null) {
+    setError("");
+    setConfirmation(action);
+  }
 
   async function update(body: unknown) {
     setBusy(true);
@@ -203,7 +208,7 @@ export function ManageSupportRecordModal({ record, onClose, onSaved }: {
                 <span>我已核對支持者明確同意在本站公開上述暱稱。</span>
               </label>
               {hasConsent ? <p className="text-xs leading-5 text-(--text-muted)">重新紀錄同意會先撤下目前公開狀態，確認後需再次發布。</p> : null}
-              <FormFeedback error={error} />
+              <FormFeedback error={confirmation ? undefined : error} />
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
@@ -215,9 +220,9 @@ export function ManageSupportRecordModal({ record, onClose, onSaved }: {
                 </Button>
                 {canPublish ? <Button size="sm" disabled={busy} onClick={() => update({ action: "publish" })}>公開</Button> : null}
                 {isPublished ? (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => setConfirmation("withdraw")}>撤下公開</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => changeConfirmation("withdraw")}>撤下公開</Button>
                 ) : null}
-                <Button size="sm" variant="danger" disabled={busy} onClick={() => setConfirmation("refund")}>標記已退款</Button>
+                <Button size="sm" variant="danger" disabled={busy} onClick={() => changeConfirmation("refund")}>標記已退款</Button>
               </div>
             </section>
           ) : (
@@ -228,24 +233,28 @@ export function ManageSupportRecordModal({ record, onClose, onSaved }: {
 
       <ConfirmDialog
         open={confirmation === "withdraw"}
-        onClose={() => setConfirmation(null)}
+        onClose={() => changeConfirmation(null)}
         onConfirm={() => void update({ action: "withdraw" })}
         title="撤下公開暱稱？"
         description="撤下後將立即停止在支持者名單顯示；私人付款核對紀錄仍會保留。"
         confirmLabel="撤下公開"
         confirmVariant="primary"
         isSubmitting={busy}
-      />
+      >
+        <FormFeedback error={confirmation === "withdraw" ? error : undefined} />
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirmation === "refund"}
-        onClose={() => setConfirmation(null)}
+        onClose={() => changeConfirmation(null)}
         onConfirm={() => void update({ action: "refund" })}
         title="標記為已退款？"
         description="請先確認已在付款平台完成退款。這裡只記錄退款狀態，不會執行退款。"
         confirmLabel="標記已退款"
         confirmVariant="danger"
         isSubmitting={busy}
-      />
+      >
+        <FormFeedback error={confirmation === "refund" ? error : undefined} />
+      </ConfirmDialog>
     </>
   );
 }
@@ -256,8 +265,8 @@ function SupportRecordCollection({ records, onManage }: {
 }) {
   return (
     <>
-      <AdminListSection className="hidden lg:block">
-        <Table>
+      <AdminListSection scrollLabel="支持紀錄資料表捲動區" className="hidden lg:block">
+        <Table aria-label="支持紀錄">
           <TableHeader>
             <TableRow>
               <TableHead>平台</TableHead>

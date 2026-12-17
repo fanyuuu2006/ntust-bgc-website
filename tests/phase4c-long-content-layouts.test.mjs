@@ -33,7 +33,7 @@ test("public review identity bounds a long author name without shrinking the ava
 test("admin user list delegates desktop and mobile identity overflow to the shared contract", async () => {
   const usersPage = await source("src/app/(admin)/admin/users/page.tsx");
 
-  assert.match(usersPage, /<AdminUserIdentity/);
+  assert.match(usersPage, /<Card key=\{user.id\}[\s\S]*?<AdminUserIdentity/);
   assert.match(usersPage, /variant="mobile"/);
   assert.match(usersPage, /<TableCell className="w-64 max-w-64 min-w-0">/);
   assert.doesNotMatch(usersPage, /<div className="min-w-0 wrap-anywhere">\s*<p className="font-medium">\{user\.name\}/);
@@ -44,8 +44,8 @@ test("membership table bounds long user identity without compressing semantic co
     "src/components/(admin)/admin/memberships/MembershipRecords.tsx",
   );
 
-  assert.match(memberships, /<AdminListSection className="hidden lg:block">/);
-  assert.match(memberships, /<Table className="min-w-\[1168px\]">/);
+  assert.match(memberships, /<AdminListSection scrollLabel="社員資格資料表捲動區" className="hidden lg:block">/);
+  assert.match(memberships, /<Table aria-label="社員資格" className="min-w-\[1168px\]">/);
   assert.match(memberships, /<TableCell className="w-64 max-w-64 min-w-0">\s*<AdminUserLink/);
   assert.match(memberships, /<TableHead className="w-24 whitespace-nowrap">類型<\/TableHead>/);
   assert.match(memberships, /<TableHead className="w-28 whitespace-nowrap">學年度<\/TableHead>/);
@@ -70,8 +70,8 @@ test("admin board-game table bounds long names without compressing semantic colu
     "src/components/(admin)/admin/board-games/BoardGameTable.tsx",
   );
 
-  assert.match(boardGames, /<AdminListSection className="hidden xl:block">/);
-  assert.match(boardGames, /<Table className="min-w-\[1040px\] table-fixed">/);
+  assert.match(boardGames, /<AdminListSection scrollLabel="桌遊庫存資料表捲動區" className="hidden xl:block">/);
+  assert.match(boardGames, /<Table aria-label="桌遊庫存" className="min-w-\[1040px\] table-fixed">/);
   assert.match(boardGames, /<col className="w-12" \/>[\s\S]*<col className="w-72" \/>[\s\S]*<col className="w-40" \/>/);
   assert.match(boardGames, /<BoardGameImage[\s\S]*className="size-10 shrink-0/);
   assert.match(boardGames, /<AdminBoardGameLink[\s\S]*className="min-w-0 line-clamp-2"[\s\S]*title=\{game\.name\}/);

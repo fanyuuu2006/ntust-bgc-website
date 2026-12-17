@@ -26,7 +26,7 @@ type FieldInputProps = Omit<
   "onChange"
 > & {
   field: FieldInputField;
-  value: string;
+  value?: string;
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
   inputClassName?: string;
 };

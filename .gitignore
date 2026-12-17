@@ -42,3 +42,10 @@ yarn-error.log*
 next-env.d.ts
 
 .temp
+playwright-report/
+test-results/
+artifacts/
+/output/uiux-audit/
+/output/uiux-remediation/
+/output/*/screenshots/
+/output/*/evidence/

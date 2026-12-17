@@ -248,6 +248,7 @@ test("board-game detail keeps core content but skips personalization when viewer
       "@/components/BoardGameImage": { BoardGameImage: "BoardGameImage" },
       "@/components/RichTextRenderer": { RichTextRenderer: "RichTextRenderer" },
       "@/components/StructuredData": { StructuredData: "StructuredData" },
+      "@/components/Breadcrumbs": { Breadcrumbs: "Breadcrumbs" },
       "@/libs/rich-content/description": { storedDescription: (value) => ({ content: value.description }) },
       "@/components/ui/Button": { ButtonLink: "ButtonLink" },
       "@/libs/public-viewer": {
@@ -267,7 +268,7 @@ test("board-game detail keeps core content but skips personalization when viewer
       "@/libs/siteConfigs": {
         siteConfigs: { name: "site", url: "https://example.test" },
       },
-      "@/libs/board-game-return": { normalizeBoardGameReturnTo: () => "/board-games" },
+      "@/libs/board-game-return": load("src/libs/board-game-return.ts"),
       "@/services/board-games/board-games.service": {
         boardGamesService: {
           getOpenBorrowingForUserAndBoardGame: async () => {

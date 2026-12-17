@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 import type { UserBorrowingListItem } from "@/services/board-games/board-games.types";
 
 import { supabase } from "@/libs/supabase/server";
@@ -41,6 +42,8 @@ export type FindManyBoardGameBorrowingsOptions = PaginationQuery &
   OrderOptions<"created_at" | "borrowed_at" | "due_at" | "returned_at"> & {
     status?: BorrowingStatus | BorrowingStatus[];
     overdue?: "true";
+    requestedSince?: string;
+    requestedBefore?: string;
     board_game_id?: string;
     user_id?: string;
     board_game_ids?: string[];
@@ -71,6 +74,8 @@ async function findMany<T>(options: FindManyBoardGameBorrowingsOptions, projecti
     if (options.overdue === "true") {
       query = query.eq("status", "borrowed").lt("due_at", new Date().toISOString());
     }
+    if (options.requestedSince) query = query.gte("created_at", options.requestedSince);
+    if (options.requestedBefore) query = query.lt("created_at", options.requestedBefore);
 
     if (options.board_game_id) {
       query = query.eq("board_game_id", options.board_game_id);
@@ -98,9 +103,9 @@ async function findMany<T>(options: FindManyBoardGameBorrowingsOptions, projecti
 
     query = query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true });
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await readCountedRange(query, from, to);
     if (error) throwRepositoryError("取得借用紀錄列表失敗", error);
 
     return buildPaginationResult<T>(

@@ -345,11 +345,41 @@ export type Event = {
   description: string | null;
   description_format: "plain_text" | "rich_text_v1";
   rich_description: unknown | null;
+  calendar_color: string | null;
   start_time: Timestamp;
   end_time: Timestamp;
   check_in_opens_at: Timestamp | null;
   check_in_closes_at: Timestamp | null;
+  publication_status: "draft" | "published";
+  cancelled_at: Timestamp | null;
   created_at: Timestamp;
+  series_id: UUID | null;
+  recurrence_instance_key: string | null;
+  original_start_time: Timestamp | null;
+};
+
+export type EventSeries = {
+  id: UUID;
+  name: string;
+  timezone: string;
+  recurrence_rule: unknown;
+  starts_at: Timestamp;
+  ends_at: Timestamp | null;
+  occurrence_count: number | null;
+  created_by: UUID;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+};
+
+export type EventTemplate = {
+  id: UUID;
+  name: string;
+  description: string | null;
+  description_format: "plain_text" | "rich_text_v1";
+  rich_description: unknown | null;
+  calendar_color: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
 };
 
 /* =========================================================

@@ -1,5 +1,5 @@
 import { withServerErrorReference } from "@/libs/observability/server-render";
-import { AdminToolbar } from "@/components/(admin)/admin/AdminToolbar";
+import { AdminToolbar, adminSearchRowClassName } from "@/components/(admin)/admin/AdminToolbar";
 import { ClearableSearchInput } from "@/components/query/ClearableSearchInput";
 import { LocationCreateAction } from "@/components/(admin)/admin/board-games/locations/LocationCreateAction";
 import { LocationRecords } from "@/components/(admin)/admin/board-games/locations/LocationRecords";
@@ -57,7 +57,7 @@ async function BoardGameLocationsPage({
         <form>
           <input type="hidden" name="page" value="1" />
           <input type="hidden" name="pageSize" value={pageSize} />
-          <AdminToolbar className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <AdminToolbar className={adminSearchRowClassName}>
             <ClearableSearchInput
               initialValue={params.search}
               clearHref={clearSearchHref}

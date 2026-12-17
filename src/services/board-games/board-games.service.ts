@@ -1,4 +1,5 @@
 import "server-only";
+import { openBorrowingStatuses } from "@/libs/borrowingConfig";
 import type { UserBorrowingListItem } from "./board-games.types";
 import { cachePublicData, invalidatePublicData, invalidatePublicDataSafely } from "@/libs/cache/public-data";
 
@@ -519,6 +520,14 @@ export const boardGamesService = {
    * 借閱統計
    * ============================================================ */
 
+  getUserBorrowingSummaryForAdmin: async (userId: string) => {
+    const [borrowings, openBorrowings] = await Promise.all([
+      boardGameBorrowingsRepository.countByUserId(userId),
+      boardGameBorrowingsRepository.countByUserId(userId, [...openBorrowingStatuses]),
+    ]);
+    return { borrowings, openBorrowings };
+  },
+
   /**
    * 使用者累計借用次數：只算真正成立過的借用（borrowed / returned），
    * 不計入 pending（審核中）、rejected（已拒絕）。
@@ -645,16 +654,17 @@ export const boardGamesService = {
   },
 
   listBorrowings: async (
-    options: FindManyBoardGameBorrowingsOptions & { search?: string } = {},
+    options: FindManyBoardGameBorrowingsOptions & { search?: string; open?: "true" } = {},
+    requireCompleteSearch = false,
   ): Promise<
     ReturnType<typeof buildPaginationResult<BoardGameBorrowingForAdmin>>
   > => {
     const keyword = options.search?.trim();
     const [matchingBoardGameIds, matchingUserIds, matchingProfileUserIds] = keyword
       ? await Promise.all([
-          boardGamesRepository.findIdsBySearch(keyword),
-          usersRepository.findIdsBySearch(keyword),
-          userProfilesRepository.findUserIdsBySearch(keyword),
+          boardGamesRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          usersRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(keyword, requireCompleteSearch),
         ])
       : [undefined, undefined, undefined];
     const searchBoardGameIds = matchingBoardGameIds;
@@ -665,6 +675,7 @@ export const boardGamesService = {
       orderBy: "created_at",
       orderDirection: "desc",
       ...options,
+      ...(options.open === "true" ? { status: [...openBorrowingStatuses], overdue: undefined } : {}),
       ...(keyword ? { search_board_game_ids: searchBoardGameIds, search_user_ids: searchUserIds } : {}),
     });
 

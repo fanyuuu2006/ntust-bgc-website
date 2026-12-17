@@ -128,6 +128,13 @@ export function plainTextFromRichContent(document: RichContent): string {
   return document.content.map(text).join("\n\n");
 }
 
+export function hasRichContentImage(document: RichContent): boolean {
+  function containsImage(node: RichBlock | RichInline | RichListItem): boolean {
+    return node.type === "image" || ("content" in node && node.content?.some(containsImage) === true);
+  }
+  return document.content.some(containsImage);
+}
+
 /**
  * Rich Content 持久化／渲染前的信任邊界，不能只依賴 TypeScript 或 Client 工具列。
  * 拒絕未支援節點、attributes、marks、不安全 URL 及超限文件，不解析 HTML。
@@ -168,8 +175,11 @@ export function richContentFromPlainText(text: string): RichContent {
  */
 export function readRichContent(value: StoredRichContent): RichContent | null {
   if (value.content_format !== "rich_text_v1") return null;
-  const result = richContentSchema.safeParse(value.rich_content);
-  return result.success ? result.data : null;
+  const result = richDocumentSchema.safeParse(value.rich_content);
+  if (!result.success) return null;
+  const document = result.data;
+  return hasRichContentImage(document) || plainTextFromRichContent(document).replace(/[\s\u200b-\u200d\ufeff]/gu, "")
+    ? document : null;
 }
 
 /**

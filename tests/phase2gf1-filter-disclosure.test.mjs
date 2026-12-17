@@ -1,34 +1,24 @@
 import assert from "node:assert/strict";
-import { access, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url);
 const readSource = (path) => readFile(new URL(path, root), "utf8");
 
-test("shared filter disclosure uses a controlled button with mobile flow and desktop floating chrome", async () => {
-  const path = "src/components/query/QueryFilterDisclosure.tsx";
-  await access(new URL(path, root));
-  const source = await readSource(path);
-
-  assert.match(source, /"use client"/);
-  assert.match(source, /<Button/);
-  assert.match(source, /type="button"/);
-  assert.match(source, /aria-expanded=\{isOpen\}/);
-  assert.match(source, /aria-controls=\{panelId\}/);
-  assert.match(source, /useId\(\)/);
-  assert.match(source, /contents lg:relative lg:block/);
-  assert.match(source, /col-span-full/);
-  assert.match(source, /ListFilter[^\n]*aria-hidden="true"|aria-hidden="true"[^\n]*ListFilter/);
-  assert.match(source, /shrink-0/);
-  assert.match(source, /whitespace-nowrap/);
-  assert.match(source, /lg:mt-2/);
-  assert.match(source, /lg:absolute/);
-  assert.match(source, /lg:right-0/);
-  assert.match(source, /lg:top-full/);
-  assert.match(source, /lg:shadow-/);
-  assert.match(source, /max-w-\[calc\(100vw-/);
-  assert.match(source, /useState|useEffect/);
-  assert.doesNotMatch(source, /useRouter|fetch\(/);
+test("shared filter disclosure uses an out-of-flow native popover", async () => {
+  const [filter, overlay, css] = await Promise.all([
+    readSource("src/components/query/QueryFilterDisclosure.tsx"),
+    readSource("src/components/ui/AnchoredPopover.tsx"),
+    readSource("src/components/ui/AnchoredPopover.module.css"),
+  ]);
+  assert.match(filter, /<AnchoredPopover/);
+  assert.match(filter, /ListFilter[^\n]*aria-hidden="true"/);
+  assert.match(overlay, /popoverTarget=\{id\}/);
+  assert.match(overlay, /popover="auto"/);
+  assert.match(css, /position: fixed/);
+  assert.match(css, /position-try-fallbacks: flip-inline, flip-block/);
+  assert.match(css, /max-block-size: calc\(100dvh/);
+  assert.doesNotMatch(filter, /useRouter|fetch\(/);
 });
 
 test("authenticated Borrowings and Memberships share the controlled disclosure without changing GET query fields", async () => {
@@ -84,7 +74,7 @@ test("multi-filter Admin toolbars use the shared controlled disclosure and prese
 test("filter utility surfaces use compact mobile spacing without shrinking readable controls", async () => {
   const [shared, publicForm, publicDisclosure, borrowings, memberships] =
     await Promise.all([
-      readSource("src/components/query/QueryFilterDisclosure.tsx"),
+      readSource("src/components/ui/AnchoredPopover.tsx"),
       readSource("src/components/(public)/board-games/BoardGameSearchForm.tsx"),
       readSource("src/components/(public)/board-games/BoardGameFilterDisclosure.tsx"),
       readSource("src/app/(authenticated)/borrowings/page.tsx"),
@@ -93,7 +83,6 @@ test("filter utility surfaces use compact mobile spacing without shrinking reada
       ),
     ]);
 
-  assert.match(shared, /gap-3/);
   assert.match(shared, /p-3/);
   assert.doesNotMatch(shared, /gap-4|p-4/);
 
@@ -114,18 +103,23 @@ test("filter utility surfaces use compact mobile spacing without shrinking reada
   assert.doesNotMatch(publicDisclosure, /max-h-|overflow-y-auto|text-xs[^\n]*option/);
 });
 
-test("multi-filter Admin toolbar density is owned by feature composition", async () => {
-  const sources = await Promise.all([
+test("multi-filter Admin toolbars keep a visible submit in the shared responsive search row", async () => {
+  const [toolbar, ...sources] = await Promise.all([
+    readSource("src/components/(admin)/admin/AdminToolbar.tsx"),
     readSource("src/components/(admin)/admin/memberships/MembershipFilterBar.tsx"),
     readSource("src/components/(admin)/admin/memberships/RegisterKeyFilterBar.tsx"),
     readSource("src/components/(admin)/admin/board-games/BoardGameSearchForm.tsx"),
     readSource("src/components/(admin)/admin/reviews/AdminReviewFilters.tsx"),
   ]);
 
+  assert.match(toolbar, /grid-cols-\[minmax\(0,1fr\)_auto\]/);
   for (const source of sources) {
-    assert.match(source, /grid grid-cols-2 gap-2/);
-    assert.match(source, /className="col-span-2 min-w-0 lg:col-span-1"/);
-    assert.match(source, /type="submit" form="admin-[^"]+-search-form" variant="primary" className="w-full lg:w-auto"/);
+    const searchForm = source.match(/<form\b[^>]*className=\{(?:adminSearchRowClassName|`\$\{adminSearchRowClassName\}[^`]*`)\}[^>]*>[\s\S]+?<\/form>/)?.[0];
+    assert.ok(searchForm, "the search input and submit belong to the shared row");
+    assert.match(searchForm, /method="GET"/);
+    assert.match(searchForm, /<ClearableSearchInput\b/);
+    assert.match(searchForm, /<Button type="submit" variant="primary"[^>]*>搜尋<\/Button>/);
+    assert.doesNotMatch(searchForm, /className="[^"]*\bhidden\b/);
     assert.doesNotMatch(source, /hidden[^\n]*sm:inline-flex/);
     assert.doesNotMatch(source, /className="contents/);
     assert.doesNotMatch(source, /overflow-x-hidden|text-xs/);
@@ -163,7 +157,7 @@ test("single high-frequency Admin filters intentionally remain directly availabl
   }
 });
 
-test("Public Board Games keeps a query-neutral interaction island with mobile flow and desktop floating panel", async () => {
+test("Public Board Games uses the shared popover and retains feature-owned query fields", async () => {
   const [form, disclosure] = await Promise.all([
     readSource("src/components/(public)/board-games/BoardGameSearchForm.tsx"),
     readSource("src/components/(public)/board-games/BoardGameFilterDisclosure.tsx"),
@@ -171,13 +165,8 @@ test("Public Board Games keeps a query-neutral interaction island with mobile fl
 
   assert.match(form, /<form[\s\S]*?method="GET"[\s\S]*?<\/form>[\s\S]*?<BoardGameFilterDisclosure/);
   assert.match(disclosure, /<QueryFilterForm/);
-  assert.match(form, /relative/);
-  assert.match(disclosure, /aria-expanded=\{isOpen\}/);
-  assert.match(disclosure, /col-span-full/);
-  assert.match(disclosure, /lg:absolute/);
-  assert.match(disclosure, /lg:right-0/);
-  assert.match(disclosure, /lg:top-full/);
-  assert.match(disclosure, /lg:shadow-/);
+  assert.match(disclosure, /<QueryFilterDisclosure/);
+  assert.match(disclosure, /preserveDraft/);
   for (const name of ["status", "category", "location"]) {
     assert.match(disclosure, new RegExp(`name=\\{name\\}[\\s\\S]*?value=\\{option\\.value\\}`));
     assert.ok(form.includes(`${name}Options=`) || disclosure.includes(`name="${name}"`));

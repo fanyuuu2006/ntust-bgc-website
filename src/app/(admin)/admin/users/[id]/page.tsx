@@ -1,205 +1,293 @@
-import { withServerErrorReference } from "@/libs/observability/server-render";
-import { getLatestVerificationForAdmin } from "@/services/email-verification/email-verification-operations.service";
-import { getAdminReturnPath } from "@/utils/admin-return";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { ChevronDown } from "lucide-react";
+import { z } from "zod";
 import { AdminBreadcrumbs } from "@/components/(admin)/admin/AdminBreadcrumbs";
-import { HeadingSection } from "@/components/(admin)/admin/HeadingSection";
-import {
-  MemberStatusBadge,
-  MembershipTypeLabel,
-} from "@/components/(admin)/admin/memberships/MemberStatusBadge";
-import { UserProfileEditButton } from "@/components/(admin)/admin/users/UserProfileEditButton";
-import { UserAccountEditButton } from "@/components/(admin)/admin/users/UserAccountEditButton";
-import { AvatarManagement } from "@/components/avatars/AvatarManagement";
+import { AttendanceStatusBadge } from "@/components/(admin)/admin/events/AttendanceStatusBadge";
+import { HeadingSection, adminPageGutter } from "@/components/(admin)/admin/HeadingSection";
+import { MemberStatusBadge, MembershipTypeLabel } from "@/components/(admin)/admin/memberships/MemberStatusBadge";
 import { EmailVerificationBadge } from "@/components/(admin)/admin/users/EmailVerificationBadge";
+import { UserAccountEditButton } from "@/components/(admin)/admin/users/UserAccountEditButton";
+import { UserProfileEditButton } from "@/components/(admin)/admin/users/UserProfileEditButton";
+import { Pagination } from "@/components/Pagination/Pagination";
+import { UserAvatar } from "@/components/UserAvatar";
+import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DetailField } from "@/components/ui/DetailField";
+import { getCurrentUser, isAdminByUserId } from "@/libs/auth";
+import { withServerErrorReference } from "@/libs/observability/server-render";
+import { readSingleQueryValue } from "@/libs/query-params";
 import { usersService } from "@/services/users/users.service";
+import { getAdminReturnPath } from "@/utils/admin-return";
 import { formatDateTime } from "@/utils/date";
+import { parsePage } from "@/utils/pagination";
+import { buildQueryString } from "@/utils/url";
 
-const MISSING_VALUE = "尚未填寫";
+const verificationLabels = { active: "有效", expired: "已過期", consumed: "已停用" } as const;
+const userList = "/admin/users";
 
-async function AdminUserDetailPage({
-  params,
-  searchParams,
-}: {
+async function AdminUserDetailPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ returnTo?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { id } = await params;
-  const returnTo = getAdminReturnPath((await searchParams).returnTo, "/admin/users");
-  const user = await usersService.getUserForAdmin(id);
+  const viewer = await getCurrentUser();
+  if (!viewer) redirect("/login");
+  if (!viewer.email_verified_at) redirect("/verify-email/pending");
+  if (!(await isAdminByUserId(viewer.id))) redirect("/");
 
+  const [{ id }, search] = await Promise.all([params, searchParams]);
+  if (!z.uuid().safeParse(id).success) notFound();
+  const returnTo = getAdminReturnPath(search.returnTo, userList);
+  const membershipSelection = readSingleQueryValue(search.membershipPage);
+  const officerSelection = readSingleQueryValue(search.officerPage);
+  const attendanceSelection = readSingleQueryValue(search.attendancePage);
+  const membershipPage = parsePage(membershipSelection);
+  const officerPage = parsePage(officerSelection);
+  const attendancePage = parsePage(attendanceSelection);
+  const user = await usersService.getUserForAdmin(id, { membershipPage, officerPage, attendancePage });
   if (!user) notFound();
-  const verification = user.closed_at || user.email_verified_at ? null : await getLatestVerificationForAdmin(id);
-  const activity = await usersService.getActivityCountsForAdmin(id);
+
+  const closed = Boolean(user.closed_at);
+  const realName = closed ? null : user.profile?.real_name?.trim() || null;
+  const title = closed ? "已註銷使用者" : realName ?? user.name;
+  const { currentMembership, currentPositions, activity, attendances, verification } = user;
+  const basePath = `${userList}/${user.id}`;
+  const historyParams = {
+    returnTo: returnTo === userList ? undefined : returnTo,
+    membershipPage: membershipSelection ? membershipPage : undefined,
+    officerPage: officerSelection ? officerPage : undefined,
+    attendancePage: attendanceSelection ? attendancePage : undefined,
+  };
+  const lastMembershipPage = Math.max(1, user.memberships.totalPages);
+  const lastOfficerPage = Math.max(1, user.officerPositions.totalPages);
+  const lastAttendancePage = Math.max(1, attendances.totalPages);
+  if (membershipPage > lastMembershipPage || officerPage > lastOfficerPage || attendancePage > lastAttendancePage) {
+    redirect(`${basePath}?${buildQueryString(historyParams, {
+      membershipPage: Math.min(membershipPage, lastMembershipPage),
+      officerPage: Math.min(officerPage, lastOfficerPage),
+      attendancePage: Math.min(attendancePage, lastAttendancePage),
+    })}`);
+  }
+  const relatedScope = { user_id: user.id, userListReturnTo: historyParams.returnTo };
+  const scopeQuery = buildQueryString(relatedScope);
+  const borrowingsHref = `/admin/board-games/borrowings?${scopeQuery}`;
+  const academicYearLabel = user.academicYear ? `${user.academicYear.year} 學年度` : null;
 
   return (
     <>
       <HeadingSection
-        breadcrumb={
-          <AdminBreadcrumbs
-            items={[
-              { href: "/admin", label: "管理總覽" },
-              { href: returnTo, label: "使用者管理" },
-              { label: "使用者詳情" },
-            ]}
-          />
-        }
-        title="使用者詳情"
-        description={`${user.name} 的帳號、個人資料與社團紀錄。`}
+        title={title}
+        leading={!closed ? <span aria-hidden="true"><UserAvatar user={{ id: user.id, name: title, avatar: user.avatar }} className="size-11 rounded-full" /></span> : undefined}
+        description={!closed ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {realName && realName !== user.name ? <span className="min-w-0 wrap-anywhere">{user.name}</span> : null}
+          <Badge>帳號使用中</Badge>
+        </span> : undefined}
+        breadcrumb={<AdminBreadcrumbs items={[
+          { href: "/admin", label: "管理總覽" },
+          { href: returnTo, label: "使用者管理" },
+          { label: "使用者詳情" },
+        ]} />}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <ButtonLink href={`/profile/${user.id}`} variant="text">
-              {user.closed_at ? "查看匿名化公開頁" : "查看公開個人頁"}
-            </ButtonLink>
-          </div>
+          <ButtonLink href={`/profile/${user.id}`} variant="text">
+            {closed ? "查看匿名化公開頁" : "查看公開個人頁"}
+          </ButtonLink>
         }
       />
 
-      <section className="space-y-8 px-4 pb-6 sm:px-6 lg:px-8">
-        <DetailSection title="帳號資料" action={!user.closed_at && <UserAccountEditButton user={user} />}>
-          <p className="mb-3 text-sm text-(--text-muted)">可編輯顯示名稱並管理頭像；Email、驗證狀態與密碼不在此修改。</p>
-          <Card className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            {!user.closed_at ? <div className="sm:col-span-2 lg:col-span-3"><p className="mb-3 text-sm font-medium text-(--text-primary)">頭像</p><AvatarManagement user={user} endpoint={`/api/admin/users/${user.id}/avatar`} admin /></div> : null}
-            <Info label="顯示名稱" value={user.name} />
-            <Info label="帳號狀態" value={user.closed_at ? "已註銷使用者" : "使用中"} />
-            {user.closed_at && <Info label="註銷時間" value={formatDateTime(user.closed_at)} />}
-            <Info label="Email" value={user.closed_at ? "已清除" : user.email} />
-            <div>
-              <dt className="text-sm text-(--text-muted)">Email 驗證</dt>
-              <dd className="mt-1 space-y-1.5">
-                {user.closed_at ? <span>不適用</span> : <EmailVerificationBadge verifiedAt={user.email_verified_at} />}
-                {user.email_verified_at ? (
-                  <p className="text-sm text-(--text-muted)">
-                    {formatDateTime(user.email_verified_at)}
-                  </p>
-                ) : null}
-              </dd>
-            </div>
-            <Info label="建立時間" value={formatDateTime(user.created_at)} />
-            <Info label="更新時間" value={formatDateTime(user.updated_at)} />
-          </Card>
-        </DetailSection>
-
-        {!user.closed_at && !user.email_verified_at && (
-          <DetailSection title="最近驗證信">
-            <Card className="p-5">
-              <p className="mb-3 text-sm text-(--text-muted)">此資訊用於判斷最近建立的驗證連結是否仍可使用；建立時間不代表信件已送達。已停用表示連結曾被使用或取代，目前紀錄無法區分原因。</p>
-              {verification ? (
-                <dl className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <Info label="連結狀態" value={{ active: "有效", expired: "已過期", consumed: "已停用" }[verification.status]} />
-                  <Info label="建立時間" value={formatDateTime(verification.created_at)} />
-                  <Info label="到期時間" value={formatDateTime(verification.expires_at)} />
-                  <Info label="停用時間" value={verification.consumed_at ? formatDateTime(verification.consumed_at) : "尚未停用"} />
-                </dl>
-              ) : <p className="text-sm text-(--text-muted)">尚無驗證信紀錄</p>}
-            </Card>
-          </DetailSection>
-        )}
-
-        <DetailSection title="個人資料" action={!user.closed_at && <UserProfileEditButton userId={user.id} profile={user.profile} />}>
-          {user.closed_at ? <p className="mt-3 text-sm text-(--text-muted)">個人資料已隨帳號註銷清除，不可重新建立。</p> : <>
-          <p className="mb-3 text-sm text-(--text-muted)">此區編輯真實姓名、電話與學籍資料。</p>
-          <Card className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Info label="真實姓名" value={user.profile?.real_name || MISSING_VALUE} />
-            <Info label="聯絡電話" value={user.profile?.phone || MISSING_VALUE} />
-            <Info label="學號" value={user.profile?.student_id || MISSING_VALUE} />
-            <Info label="學校" value={user.profile?.school || MISSING_VALUE} />
-            <Info label="系所" value={user.profile?.department || MISSING_VALUE} />
-            <Info label="年級" value={user.profile?.grade || MISSING_VALUE} />
-          </Card>
-          </>}
-        </DetailSection>
-
-        <DetailSection title="社員紀錄">
-          {user.memberships.length === 0 ? (
-            <EmptyState compact title="目前沒有社員資格紀錄" />
-          ) : (
-            <div className="space-y-3">
-              {user.memberships.map((membership) => (
-                <Card key={membership.id} className="p-4">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className={`${adminPageGutter} space-y-4 pb-6`}>
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+          <Card role="region" aria-labelledby="user-membership-title" className="p-4 sm:p-5">
+            <SectionTitle id="user-membership-title">社員資格</SectionTitle>
+            {!closed ? (
+              <dl className="mt-3">
+                <DetailField label={academicYearLabel ? `${academicYearLabel}的有效資格` : "目前社員資格"}>
+                  {currentMembership ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <MembershipTypeLabel type={currentMembership.type} />
+                      <MemberStatusBadge status={currentMembership.status} />
+                    </span>
+                  ) : user.academicYear ? "目前無有效社員資格" : "尚未設定目前學年度"}
+                </DetailField>
+              </dl>
+            ) : null}
+            {user.memberships.data.length ? (
+              <ul className="mt-3 divide-y divide-(--border-muted) text-sm" aria-label="社員紀錄">
+                {user.memberships.data.map((membership) => (
+                  <li key={membership.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
                     <div>
-                      <p className="font-medium">
-                        {membership.academic_year?.year
-                          ? `${membership.academic_year.year} 學年度`
-                          : MISSING_VALUE}
-                      </p>
-                      <p className="mt-1 text-sm text-(--text-muted)">
-                        加入時間：{membership.joined_at ? formatDateTime(membership.joined_at) : MISSING_VALUE}
-                      </p>
+                      <p className="font-medium">{membership.academic_year ? `${membership.academic_year.year} 學年度` : "學年度未設定"}</p>
+                      {membership.joined_at ? <p className="text-xs text-(--text-muted)">加入於 {formatDateTime(membership.joined_at)}</p> : null}
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="inline-flex items-center rounded-full border border-(--border) px-2.5 py-1 text-xs font-medium text-(--text-primary)">
-                        <MembershipTypeLabel type={membership.type} />
-                      </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <MembershipTypeLabel type={membership.type} />
                       <MemberStatusBadge status={membership.status} />
                     </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </DetailSection>
-
-        <DetailSection title="幹部紀錄">
-          {user.officer_positions.length === 0 ? (
-            <EmptyState compact title="目前沒有幹部紀錄" />
-          ) : (
-            <div className="space-y-3">
-              {user.officer_positions.map((position) => (
-                <Card
-                  key={position.id}
-                  className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <p className="font-medium">{position.title}</p>
-                  <p className="text-sm text-(--text-muted)">
-                    {position.academic_year?.year
-                      ? `${position.academic_year.year} 學年度`
-                      : MISSING_VALUE}
-                  </p>
-                </Card>
-              ))}
-            </div>
-          )}
-        </DetailSection>
-        <DetailSection title="借用與活動紀錄">
-          <Card className="grid gap-4 p-5 sm:grid-cols-3">
-            <Info label="借用紀錄" value={`${activity.borrowings} 筆`} />
-            <Info label="未完成借用" value={`${activity.openBorrowings} 筆`} />
-            <Info label="出席紀錄" value={`${activity.attendances} 筆`} />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-3 text-sm text-(--text-muted)">尚無社員紀錄</p>}
+            <Pagination {...user.memberships} aria-label="社員紀錄分頁" basePath={basePath} query={historyParams} pageKey="membershipPage" showPageSize={false} />
+            <ButtonLink href={`/admin/memberships?${scopeQuery}`} variant="text" size="sm" className="min-h-11 px-0">
+              查看社員資格管理{user.memberships.total ? `（${user.memberships.total} 筆）` : ""}
+            </ButtonLink>
           </Card>
-        </DetailSection>
-      </section>
+
+          <Card role="region" aria-labelledby="user-officer-title" className="p-4 sm:p-5">
+            <SectionTitle id="user-officer-title">幹部身分</SectionTitle>
+            {!closed ? (
+              <dl className="mt-3">
+                <DetailField label={academicYearLabel ? `${academicYearLabel}的現任職位` : "現任職位"}>
+                  {currentPositions.length ? (
+                    <ul className="space-y-1">{currentPositions.map((position) => <li key={position.id}>{position.title}</li>)}</ul>
+                  ) : user.academicYear ? "無現任職位" : "尚未設定目前學年度"}
+                </DetailField>
+              </dl>
+            ) : null}
+            {user.officerPositions.data.length ? (
+              <ul className="mt-3 divide-y divide-(--border-muted) text-sm" aria-label="幹部紀錄">
+                {user.officerPositions.data.map((position) => (
+                  <li key={position.id} className="flex flex-wrap justify-between gap-2 py-2">
+                    <p className="min-w-0 wrap-anywhere font-medium">{position.title}</p>
+                    {position.academic_year ? (
+                      <ButtonLink
+                        href={`/admin/officers?${buildQueryString({ ...relatedScope, academicYearId: position.academic_year.id })}`}
+                        variant="text"
+                        size="sm"
+                        className="min-h-11 px-0"
+                        aria-label={`查看 ${position.academic_year.year} 學年度的幹部紀錄`}
+                      >
+                        {position.academic_year.year} 學年度
+                      </ButtonLink>
+                    ) : <p className="text-xs text-(--text-muted)">學年度未設定</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-3 text-sm text-(--text-muted)">尚無幹部紀錄</p>}
+            <Pagination {...user.officerPositions} aria-label="幹部紀錄分頁" basePath={basePath} query={historyParams} pageKey="officerPage" showPageSize={false} />
+            <ButtonLink href={`/admin/officers?${scopeQuery}`} variant="text" size="sm" className="min-h-11 px-0">
+              查看幹部管理{user.officerPositions.total ? `（${user.officerPositions.total} 筆）` : ""}
+            </ButtonLink>
+          </Card>
+
+          <Card role="region" aria-labelledby="user-activity-title" className="p-4 sm:p-5">
+            <SectionTitle id="user-activity-title">桌遊借用</SectionTitle>
+            <dl className="mt-3">
+              <DetailField label="未完成借用">
+                {activity.openBorrowings > 0 ? (
+                  <ButtonLink href={`${borrowingsHref}&open=true`} variant="text" size="sm" className="min-h-11 px-0">
+                    查看未完成借用（{activity.openBorrowings} 筆）
+                  </ButtonLink>
+                ) : "0 筆"}
+              </DetailField>
+            </dl>
+            {activity.borrowings > 0 ? (
+              <ButtonLink href={borrowingsHref} variant="text" size="sm" className="min-h-11 px-0">
+                查看借用紀錄（{activity.borrowings} 筆）
+              </ButtonLink>
+            ) : <p className="mt-2 text-sm text-(--text-muted)">尚無借用紀錄</p>}
+          </Card>
+
+          <Card role="region" aria-labelledby="user-attendance-title" className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <SectionTitle id="user-attendance-title">活動簽到</SectionTitle>
+              {attendances.total ? <span className="text-sm text-(--text-muted)">{attendances.total} 筆</span> : null}
+            </div>
+            {attendances.data.length ? (
+              <ul className="mt-2 divide-y divide-(--border-muted)">
+                {attendances.data.map((attendance) => (
+                  <li key={attendance.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
+                    <div className="min-w-0">
+                      {attendance.event ? (
+                        <>
+                          <ButtonLink href={`/admin/events/${attendance.event.id}/attendances?${scopeQuery}`} variant="text" size="sm" className="min-h-11 justify-start px-0 text-left whitespace-normal wrap-anywhere">
+                            {attendance.event.name}
+                          </ButtonLink>
+                          <p className="text-xs text-(--text-muted)">{formatDateTime(attendance.event.start_time)}</p>
+                        </>
+                      ) : <p className="text-sm text-(--text-muted)">活動資料已無法取得</p>}
+                    </div>
+                    <AttendanceStatusBadge status={attendance.status} />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-3 text-sm text-(--text-muted)">尚無活動簽到紀錄</p>}
+            <Pagination {...attendances} aria-label="活動簽到分頁" basePath={basePath} query={historyParams} pageKey="attendancePage" showPageSize={false} />
+          </Card>
+        </div>
+        <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
+          <Card role="region" aria-labelledby="user-profile-title" className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <SectionTitle id="user-profile-title">個人資料</SectionTitle>
+              {!closed ? <UserProfileEditButton userId={user.id} profile={user.profile} /> : null}
+            </div>
+            {closed ? <p className="mt-3 text-sm text-(--text-muted)">個人資料已隨帳號註銷清除。</p> : !user.profile ? (
+              <p className="mt-3 text-sm text-(--text-muted)">尚未建立個人資料。</p>
+            ) : (
+              <dl className="mt-3 grid max-w-2xl grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-6">
+                {!realName ? <DetailField label="真實姓名">{user.profile.real_name}</DetailField> : null}
+                <DetailField label="聯絡電話">{user.profile.phone}</DetailField>
+                <DetailField label="學號">{user.profile.student_id}</DetailField>
+                <DetailField label="學校" className="col-span-2 sm:col-span-1">{user.profile.school}</DetailField>
+                <DetailField label="系所" className="col-span-2 sm:col-span-1">{user.profile.department}</DetailField>
+                <DetailField label="年級">{user.profile.grade}</DetailField>
+              </dl>
+            )}
+          </Card>
+
+          <Card role="region" aria-labelledby="user-account-title" className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <SectionTitle id="user-account-title">帳號資料</SectionTitle>
+              {!closed ? <UserAccountEditButton user={user} /> : null}
+            </div>
+            <dl className="mt-2">
+              <DetailField label="Email">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <span className="min-w-0 wrap-anywhere">{closed ? "已清除" : user.email}</span>
+                  {!closed ? <EmailVerificationBadge verifiedAt={user.email_verified_at} showSubject /> : null}
+                </span>
+              </DetailField>
+            </dl>
+            {!closed && !user.email_verified_at ? (
+              <DetailDisclosure title="最近驗證信">
+                {verification ? (
+                  <dl className="grid grid-cols-2 gap-3">
+                    <DetailField label="連結狀態">{verificationLabels[verification.status]}</DetailField>
+                    <DetailField label="連結建立時間">{formatDateTime(verification.created_at)}</DetailField>
+                    <DetailField label="到期時間">{formatDateTime(verification.expires_at)}</DetailField>
+                    {verification.consumed_at ? <DetailField label="停用時間">{formatDateTime(verification.consumed_at)}</DetailField> : null}
+                  </dl>
+                ) : <p className="text-sm text-(--text-muted)">尚無驗證信紀錄</p>}
+              </DetailDisclosure>
+            ) : null}
+            <DetailDisclosure title="帳號時間紀錄">
+              <dl className="grid grid-cols-2 gap-3">
+                {user.closed_at ? <DetailField label="註銷時間">{formatDateTime(user.closed_at)}</DetailField> : null}
+                {user.email_verified_at && !closed ? <DetailField label="Email 驗證時間">{formatDateTime(user.email_verified_at)}</DetailField> : null}
+                <DetailField label="建立時間">{formatDateTime(user.created_at)}</DetailField>
+                <DetailField label="更新時間">{formatDateTime(user.updated_at)}</DetailField>
+              </dl>
+            </DetailDisclosure>
+          </Card>
+        </div>
+
+      </div>
     </>
   );
 }
 
-function DetailSection({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold text-(--text-primary)">{title}</h2>{action}</div>
-      <div className="mt-3">{children}</div>
-    </section>
-  );
+function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
+  return <h2 id={id} className="text-lg leading-snug font-semibold text-(--text-primary)">{children}</h2>;
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function DetailDisclosure({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-sm text-(--text-muted)">{label}</dt>
-      <dd className="mt-1 wrap-anywhere font-medium text-(--text-primary)">{value}</dd>
-    </div>
+    <details className="group">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md py-2 text-sm font-medium text-(--interactive-primary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) [&::-webkit-details-marker]:hidden">
+        <ChevronDown aria-hidden="true" size={16} className="shrink-0 -rotate-90 group-open:rotate-0" />
+        <span>{title}</span>
+      </summary>
+      <div className="pb-3 sm:pl-5">{children}</div>
+    </details>
   );
 }
 

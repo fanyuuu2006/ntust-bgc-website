@@ -37,7 +37,7 @@ function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INITIALIZATION_SCRIPT }} />
+        <script id="theme-initialization" dangerouslySetInnerHTML={{ __html: THEME_INITIALIZATION_SCRIPT }} />
       </head>
       <body>
         <ThemeProvider><ToastProvider>{children}</ToastProvider></ThemeProvider>

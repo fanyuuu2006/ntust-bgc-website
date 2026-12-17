@@ -18,7 +18,7 @@ export function BoardGameRatingMetadata({
   return (
     <p
       className={cn(
-        "flex min-w-0 items-center gap-1 text-xs leading-5 text-(--text-secondary)",
+        "flex min-w-0 flex-wrap items-center gap-x-1 text-xs leading-5 text-(--text-secondary)",
         className,
       )}
       {...props}
@@ -29,7 +29,7 @@ export function BoardGameRatingMetadata({
         label={`平均評分 ${average}，滿分 5 分，共 ${stats.ratingCount} 人評分`}
         className="shrink-0"
       />
-      <span aria-hidden="true" className="min-w-0 shrink-0 whitespace-nowrap font-medium tabular-nums text-(--text-primary)">
+      <span aria-hidden="true" className="min-w-0 break-words font-medium tabular-nums text-(--text-primary)">
         {average}（{stats.ratingCount}）
       </span>
     </p>

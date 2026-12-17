@@ -13,18 +13,18 @@ test("existing bulk collections share a compact contextual action bar", async ()
     read("src/components/(admin)/admin/events/AttendanceRecords.tsx"),
     read("src/components/(admin)/admin/purchase-suggestions/PurchaseSuggestionList.tsx"),
   ]);
-  assert.match(primitive, /if \(selectedCount === 0\) return null/);
+  assert.match(primitive, /disabled: !hasSelection/);
   assert.match(primitive, /role="region"/);
   assert.match(primitive, /aria-label="批次操作"/);
   for (const source of [boardGames, memberships, keys, attendances]) {
     assert.match(source, /<AdminBulkActionBar/);
   }
-  assert.match(boardGames, /mobilePresentation="panel"/);
+  assert.match(boardGames, /mobileMode=\{mobileBulkMode\}/);
   assert.match(boardGames, /desktopBreakpoint="xl"/);
   for (const source of [memberships, attendances, suggestions]) {
-    assert.match(source, /mobilePresentation="panel"/);
+    assert.match(source, /mobileMode=\{mobileBulkMode\}/);
   }
-  assert.match(keys, /mobilePresentation="inline"/);
+  assert.match(keys, /mobileMode=\{mobileBulkMode\}/);
   assert.doesNotMatch(primitive, /overflow-x-auto|flex-nowrap/);
   assert.match(primitive, /mobileActions/);
   assert.match(primitive, /mobileNotice/);
@@ -46,9 +46,10 @@ test("bulk-enabled mobile collections enter an explicit management mode", async 
   assert.match(toggle, /"選取"/);
   assert.match(toggle, /"完成"/);
   assert.match(toggle, /已選 \{selectedCount\} 筆/);
+  assert.match(toggle, /data-selection-toolbar[\s\S]*: summary/);
   for (const source of [boardGames, memberships, keys, attendances, suggestions]) {
     assert.match(source, /mobileBulkMode/);
-    assert.match(source, /<AdminMobileBulkModeButton/);
+    assert.match(source, /<AdminBulkActionBar[\s\S]*summary=\{summary\}/);
   }
   assert.match(keys, /<TableCell className="w-12">[\s\S]*?<AdminSelectionCheckbox/);
   assert.doesNotMatch(keys, /<TableCell className="w-12">[\s\S]*?mobileBulkMode \? <AdminSelectionCheckbox/);

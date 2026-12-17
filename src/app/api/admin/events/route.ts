@@ -3,7 +3,26 @@ import { ZodError, z } from "zod";
 import { authorizeAdminRequest } from "@/libs/api/admin-authorization";
 import { eventsService } from "@/services/events/events.service";
 import { EventCheckInWindowError } from "@/services/events/events.errors";
+import { publicEventsQuerySchema } from "@/services/events/events.schema";
 import { unexpectedErrorResponse } from "@/libs/api/server-response";
+
+export async function GET(request: Request) {
+  const authorization = await authorizeAdminRequest("沒有管理權限");
+  if (authorization.response) return authorization.response;
+  const url = new URL(request.url);
+  const range = publicEventsQuerySchema.safeParse({
+    from: url.searchParams.get("from"), to: url.searchParams.get("to"),
+  });
+  if (!range.success) {
+    return NextResponse.json({ message: "日期區間不正確" }, { status: 400 });
+  }
+  try {
+    const data = await eventsService.getAdminCalendarEvents(range.data);
+    return NextResponse.json({ data, total: data.length });
+  } catch (error) {
+    return unexpectedErrorResponse("[GET /api/admin/events]", error, "活動資料載入失敗");
+  }
+}
 
 
 export async function POST(request: Request) {

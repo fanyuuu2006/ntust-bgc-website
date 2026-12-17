@@ -5,13 +5,16 @@ import {
   eventsRepository,
   FindManyEventsOptions,
 } from "@/repositories/events.repository";
-import { attendanceInputSchema, attendanceUpdateSchema, bulkAttendanceUpdateSchema, createEventSchema, updateEventSchema } from "./events.schema";
+import { attendanceInputSchema, attendanceUpdateSchema, bulkAttendanceUpdateSchema, createEventSchema, publicEventIdSchema, publicEventsQuerySchema, updateEventSchema } from "./events.schema";
 import { usersRepository } from "@/repositories/users.repository";
 import { userProfilesRepository } from "@/repositories/user-profiles.repository";
 import {
   EventNotFoundError,
   EventHasAttendanceRecordsError,
   EventCheckInWindowError,
+  EventCancelledError,
+  EventAlreadyCancelledError,
+  EventNotCancelledError,
   AttendanceAlreadyExistsError,
   AttendanceBatchConflictError,
   AttendanceNotFoundError,
@@ -64,12 +67,63 @@ export const eventsService = {
     return eventsRepository.findMany(options);
   },
 
+  getAdminCalendarEvents: async (range: { from: string; to: string }) => {
+    return eventsRepository.findCalendarRange(range.from, range.to, "admin");
+  },
+
   getUpcomingEvents: async (limit?: number) => {
     return eventsRepository.findUpcoming(limit);
   },
 
   getEventById: async (id: string) => {
     return eventsRepository.findById(id);
+  },
+
+  getPublicEvents: async (query: unknown) => {
+    const data = publicEventsQuerySchema.parse(query);
+    const events = await eventsRepository.findPublishedInRange(data.from, data.to);
+    return events.map((event) => ({
+      id: event.id,
+      name: event.name,
+      description: event.description,
+      description_format: event.description_format,
+      rich_description: event.rich_description,
+      start_time: event.start_time,
+      end_time: event.end_time,
+      is_cancelled: event.cancelled_at !== null,
+      calendar_color: event.calendar_color,
+    }));
+  },
+
+  getPublicUpcomingEvents: async (limit = 3) => {
+    const events = await eventsRepository.findUpcomingPublished(limit);
+    return events.map((event) => ({
+      id: event.id,
+      name: event.name,
+      description: event.description,
+      description_format: event.description_format,
+      rich_description: event.rich_description,
+      start_time: event.start_time,
+      end_time: event.end_time,
+      is_cancelled: event.cancelled_at !== null,
+      calendar_color: event.calendar_color,
+    }));
+  },
+
+  getPublicEventById: async (id: string) => {
+    const event = await eventsRepository.findPublishedById(publicEventIdSchema.parse(id));
+    if (!event) return null;
+    return {
+      id: event.id,
+      name: event.name,
+      description: event.description,
+      description_format: event.description_format,
+      rich_description: event.rich_description,
+      start_time: event.start_time,
+      end_time: event.end_time,
+      is_cancelled: event.cancelled_at !== null,
+      calendar_color: event.calendar_color,
+    };
   },
 
   createEvent: async (payload: unknown) => {
@@ -80,6 +134,7 @@ export const eventsService = {
         data.check_in_opens_at ?? null,
         data.check_in_closes_at ?? null,
       ),
+      publication_status: data.publication_status ?? "published",
     });
   },
 
@@ -116,6 +171,30 @@ export const eventsService = {
     return updated;
   },
 
+  cancelEvent: async (id: string) => {
+    const current = await eventsRepository.findById(id);
+    if (!current) throw new EventNotFoundError();
+    if (current.cancelled_at) throw new EventAlreadyCancelledError();
+    const updated = await eventsRepository.cancelById(id, new Date().toISOString());
+    if (updated) return updated;
+    const latest = await eventsRepository.findById(id);
+    if (!latest) throw new EventNotFoundError();
+    if (latest.cancelled_at) throw new EventAlreadyCancelledError();
+    throw new Error("取消活動更新未完成");
+  },
+
+  restoreEvent: async (id: string) => {
+    const current = await eventsRepository.findById(id);
+    if (!current) throw new EventNotFoundError();
+    if (!current.cancelled_at) throw new EventNotCancelledError();
+    const updated = await eventsRepository.restoreById(id);
+    if (updated) return updated;
+    const latest = await eventsRepository.findById(id);
+    if (!latest) throw new EventNotFoundError();
+    if (!latest.cancelled_at) throw new EventNotCancelledError();
+    throw new Error("恢復活動更新未完成");
+  },
+
   deleteEvent: async (id: string) => {
     const [existing, attendanceCount] = await Promise.all([
       eventsRepository.findById(id),
@@ -132,6 +211,14 @@ export const eventsService = {
 
   getAttendedCountByUserId: async (userId: string): Promise<number> => {
     return eventAttendancesRepository.countByUserId(userId, COUNTED_STATUSES);
+  },
+
+  getAttendedCountByEventId: async (eventId: string): Promise<number> => {
+    return eventAttendancesRepository.countByEventId(eventId, COUNTED_STATUSES);
+  },
+
+  getAttendedCountsByEventIds: async (eventIds: string[]): Promise<Record<string, number>> => {
+    return eventAttendancesRepository.countByEventIds(eventIds, COUNTED_STATUSES);
   },
 
   getAttendedCountByAcademicYear: async (
@@ -187,7 +274,8 @@ export const eventsService = {
       membershipService.isCurrentActiveMember(userId),
     ]);
 
-    if (!event) throw new EventNotFoundError();
+    if (!event || event.publication_status !== "published") throw new EventNotFoundError();
+    if (event.cancelled_at) throw new EventCancelledError();
     if (!isCurrentMember) throw new SelfCheckInMembershipRequiredError();
 
     const now = new Date();
@@ -232,18 +320,23 @@ export const eventsService = {
     });
   },
 
-  listAttendancesForAdmin: async (eventId: string, options: Omit<FindManyEventAttendancesOptions, "event_id" | "user_id"> & { search?: string } = {}) => {
+  listAttendancesForAdmin: async (
+    eventId: string,
+    options: Omit<FindManyEventAttendancesOptions, "event_id" | "user_id"> & { search?: string; userId?: string } = {},
+    requireCompleteSearch = false,
+  ) => {
     const keyword = options.search?.trim();
     const matchedUserIds = keyword
       ? [...new Set((await Promise.all([
-          usersRepository.findIdsBySearch(keyword),
-          userProfilesRepository.findUserIdsBySearch(keyword),
+          usersRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(keyword, requireCompleteSearch),
         ])).flat())]
       : undefined;
+    const { userId, ...pagination } = options;
     const result = await eventAttendancesRepository.findMany({
-      ...options,
+      ...pagination,
       event_id: eventId,
-      ...(keyword ? { user_id: matchedUserIds } : {}),
+      user_id: userId ? [userId].filter((id) => matchedUserIds?.includes(id) ?? true) : matchedUserIds,
     });
     const userIds = result.data.map((item) => item.user_id);
     const [users, profiles] = await Promise.all([usersRepository.findManyByIds(userIds), userProfilesRepository.findManyByUserIds(userIds)]);

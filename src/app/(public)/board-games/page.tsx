@@ -5,6 +5,7 @@ import { BoardGameSearchForm } from "@/components/(public)/board-games/BoardGame
 import { BoardGameGrid } from "@/components/(public)/board-games/BoardGameGrid";
 import { PageHeader } from "@/components/PageHeader";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { classifyQuerySeo } from "@/libs/query-seo";
 import type { Metadata } from "next";
 import {
@@ -93,12 +94,13 @@ async function BoardGamesPage({
       orderDirection: query.orderDirection,
     }),
   ]);
+  const lastPage = Math.max(1, boardGames.totalPages);
+  if (page > lastPage) redirect(buildBoardGameDiscoveryPath({ ...normalizedQuery, page: lastPage }));
 
   return (
     <section>
       <div className="container py-8">
         <PageHeader
-          eyebrow="桌遊探索"
           title="桌遊"
           description="探索社團桌遊，找到下一款想玩的遊戲。"
           actions={
@@ -114,6 +116,7 @@ async function BoardGamesPage({
             locations={locations}
             query={query}
             pageSize={pageSize}
+            showClearConditions={boardGames.total > 0 || !hasActiveQuery}
           />
         </div>
 

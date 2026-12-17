@@ -183,6 +183,12 @@ src/
 
 ## Coding Guidelines
 
+- 安全性、授權、核心功能正確性及資料完整性是基本條件。以手機上的實際任務、錯誤恢復和操作成本決定介面，再採用現有架構中清楚、簡單且可測試的做法。
+- 影響行為、資料契約、部署或架構的修改，先核對安裝版本的官方文件及適用的成熟案例。以可重現的操作、量測和測試解釋取捨。小修維持與風險相稱的驗證。
+- 讓每項狀態及商業規則有明確責任層。優先沿用領域模組、型別及具明確目的的共用元件。跨同時請求、失敗及舊資料的行為也需可預期。
+- 效能改善應對照實際瓶頸，考量查詢、傳輸、首次互動、裝置及營運成本。載入邊界、快取、額外套件或基礎設施須有對應效益。
+- 使用者可見的用語、手機流程與非同步狀態規則依 [UI 指引](docs/architecture/ui-content-guidelines.md)。開發環境、隔離測試與產物依 [README](README.md)。
+
 1. 優先做最小、聚焦的修改，不順手重構無關程式。
 2. 優先沿用既有資料流：Route Handler / Server Component → Service → Repository → Supabase。
 3. 預設使用 Server Component，只有互動需求才改成 Client Component。
@@ -657,6 +663,7 @@ AI 必須：
 - 修改前先閱讀最相近的既有頁面，主動比較路由、layout、元件、資料流、搜尋／篩選／分頁、空白狀態、錯誤提示與手機排版；不能只檢查使用者逐項提到的部分。
 - 新增或移動桌遊功能時，前台頁面置於 `/board-games/`，後台頁面置於 `/admin/board-games/`；推薦表單使用 `src/app/(authenticated)/board-games/suggest/page.tsx`，推薦管理使用 `src/app/(admin)/admin/board-games/suggests/page.tsx`。對應 API 也歸入 `board-games`；不順帶遷移無關既有功能。
 - 基礎 UI 優先使用 `src/components/ui` 的 Button、Input、Textarea、Field、Select、Card、Badge、Table、EmptyState；頁面組裝沿用既有 HeadingSection、AdminToolbar、AdminListSection、PaginatedCollection 與查詢元件，不另造相同樣式。
+- 分頁與批次操作依照 [頁面模式與元件指引](docs/architecture/ui-content-guidelines.md) 維護。一般匯出是獨立的資源操作，沿用 AdminExportMenu、領域條件及伺服器欄位白名單。
 - 路由調整須同步檢查選單、作用中項目、表單 action、分頁、清除篩選、API 呼叫、測試及文件；確認登入與管理授權不變。
 - 完成後如實區分程式檢查與實際瀏覽器驗收，不能將共用元件或建置通過視為已完成視覺驗收。
 
@@ -668,10 +675,18 @@ AI 必須：
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

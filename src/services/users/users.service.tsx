@@ -21,8 +21,10 @@ import {
 } from "@/repositories/users.repository";
 import { officerPositionsService } from "@/services/officer-positions/officer-positions.service";
 import { membershipService } from "@/services/memberships/memberships.service";
-import { boardGameBorrowingsRepository } from "@/repositories/board-game-borrowings.repository";
-import { eventAttendancesRepository } from "@/repositories/event-attendances.repository";
+import { boardGamesService } from "@/services/board-games/board-games.service";
+import { eventsService } from "@/services/events/events.service";
+import { getCurrentAcademicYear } from "@/services/academic-years/current-academic-year";
+import { getLatestVerificationForAdmin } from "@/services/email-verification/email-verification-operations.service";
 
 const ADMIN_USER_PICKER_LIMIT = 20;
 
@@ -70,12 +72,13 @@ export const usersService = {
       orderBy?: "name" | "email" | "created_at" | "updated_at";
       orderDirection?: "asc" | "desc";
     } = {},
+    requireCompleteSearch = false,
   ) => {
     const keyword = options.search?.trim();
     const matchedUserIds = keyword
       ? [...new Set((await Promise.all([
-          usersRepository.findIdsBySearch(keyword),
-          userProfilesRepository.findUserIdsBySearch(keyword),
+          usersRepository.findIdsBySearch(keyword, requireCompleteSearch),
+          userProfilesRepository.findUserIdsBySearch(keyword, requireCompleteSearch),
         ])).flat())]
       : undefined;
     const result = await usersRepository.findMany({
@@ -94,28 +97,28 @@ export const usersService = {
     };
   },
 
-  getUserForAdmin: async (userId: string) => {
-    const [user, profile, memberships, officerPositions] = await Promise.all([
-      usersRepository.findById(userId),
-      userProfilesRepository.findByUserId(userId),
-      membershipService.getMembershipsByUserId(userId, { page: 1, pageSize: 100 }),
-      officerPositionsService.getPositionsByUserId(userId, { page: 1, pageSize: 100 }),
+  getUserForAdmin: async (userId: string, pages: { membershipPage: number; officerPage: number; attendancePage: number }) => {
+    const user = await usersRepository.findAdminDetailById(userId);
+    if (!user) return null;
+    const [profile, memberships, officerPositions, currentMembership, currentPositions, academicYear, activity, attendances, verification] = await Promise.all([
+      user.closed_at ? null : userProfilesRepository.findByUserId(userId),
+      membershipService.getMembershipsByUserId(userId, { page: pages.membershipPage, pageSize: 3 }),
+      officerPositionsService.getPositionsByUserId(userId, { page: pages.officerPage, pageSize: 3 }),
+      user.closed_at ? null : membershipService.getCurrentMembershipByUserId(userId),
+      user.closed_at ? [] : officerPositionsService.getCurrentPositionsByUserId(userId),
+      user.closed_at ? null : getCurrentAcademicYear(),
+      boardGamesService.getUserBorrowingSummaryForAdmin(userId),
+      eventsService.getAttendancesByUserId(userId, { page: pages.attendancePage, pageSize: 3 }),
+      user.closed_at || user.email_verified_at ? null : getLatestVerificationForAdmin(userId),
     ]);
-    return user ? { ...user, profile, memberships: memberships.data, officer_positions: officerPositions.data } : null;
+    return {
+      ...user, profile, memberships, officerPositions, currentMembership, currentPositions, academicYear,
+      activity, attendances, verification,
+    };
   },
 
   getProfile: async (userId: string): Promise<UserProfile | null> => {
     return userProfilesRepository.findByUserId(userId);
-  },
-
-  /** 歷史計數不因註銷消失；此處不把資格紀錄當成仍可登入的證明。 */
-  getActivityCountsForAdmin: async (userId: string) => {
-    const [borrowings, openBorrowings, attendances] = await Promise.all([
-      boardGameBorrowingsRepository.countByUserId(userId),
-      boardGameBorrowingsRepository.countByUserId(userId, ["pending", "approved", "borrowed"]),
-      eventAttendancesRepository.countByUserId(userId),
-    ]);
-    return { borrowings, openBorrowings, attendances };
   },
 
   /**

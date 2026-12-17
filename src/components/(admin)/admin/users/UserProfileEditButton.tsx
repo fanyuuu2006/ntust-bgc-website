@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/Modal";
 import { apiClient } from "@/libs/api/client";
+import { useToast } from "@/contexts/ToastContext";
+import { useHydrated } from "@/hooks/useHydrated";
 import type { UserProfile } from "@/types/database";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -38,6 +40,8 @@ export function UserProfileEditButton({
   profile: UserProfile | null;
 }) {
   const router = useRouter();
+  const isHydrated = useHydrated();
+  const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Values>(() => valuesFromProfile(profile));
   const [busy, setBusy] = useState(false);
@@ -58,6 +62,7 @@ export function UserProfileEditButton({
       });
       setOpen(false);
       router.refresh();
+      showToast("success", "個人資料已更新");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "更新使用者資料失敗");
     } finally {
@@ -66,10 +71,9 @@ export function UserProfileEditButton({
   }
 
   return <>
-    <Button type="button" onClick={() => { setValues(valuesFromProfile(profile)); setError(null); setOpen(true); }} className="rounded-lg">編輯個人資料</Button>
-    <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title="編輯個人資料">
-      <form onSubmit={submit} className="space-y-4">
-        <FormFeedback error={error} />
+    <Button type="button" variant="outline" aria-haspopup="dialog" disabled={!isHydrated} onClick={() => { setValues(valuesFromProfile(profile)); setError(null); setOpen(true); }}>編輯個人資料</Button>
+    <Modal open={open} closeDisabled={busy} onClose={() => { if (!busy) setOpen(false); }} title="編輯個人資料">
+      <form method="post" onSubmit={submit} className="space-y-4" aria-busy={busy}>
         <div className="grid gap-4 sm:grid-cols-2">
           <ProfileField label="真實姓名" value={values.real_name} onChange={(value) => update("real_name", value)} required />
           <ProfileField label="聯絡電話" value={values.phone} onChange={(value) => update("phone", value)} required />
@@ -78,7 +82,8 @@ export function UserProfileEditButton({
           <ProfileField label="系所" value={values.department} onChange={(value) => update("department", value)} />
           <ProfileField label="年級" value={values.grade} onChange={(value) => update("grade", value)} />
         </div>
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end"><Button type="button" disabled={busy} onClick={() => setOpen(false)} variant="outline" className="rounded-lg">取消</Button><Button type="submit" disabled={busy} isLoading={busy} className="rounded-lg">{busy ? "儲存中…" : "儲存"}</Button></div>
+        <FormFeedback error={error} />
+        <div className="flex flex-wrap justify-end gap-2"><Button type="button" disabled={busy} onClick={() => setOpen(false)} variant="outline">取消</Button><Button type="submit" disabled={busy} isLoading={busy}>儲存</Button></div>
       </form>
     </Modal>
   </>;

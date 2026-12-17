@@ -54,66 +54,76 @@ test("user menu and mobile navigation keep disclosure, route, focus and dismissa
     createElement("button", { type: "button", id: "outside" }, "Outside"),
   )));
   const buttons = () => [...dom.window.document.querySelectorAll("button")];
-  const mobileTrigger = () => buttons().find((button) => button.getAttribute("aria-label")?.includes("導覽"));
-  const userTrigger = () => buttons().find((button) => button.getAttribute("aria-label")?.includes("Test User"));
+  const mobileTrigger = () => dom.window.document.querySelector('details nav[aria-label="主要導覽"]').closest("details").querySelector("summary");
+  const mobileNavigation = () => mobileTrigger().parentElement;
+  const userTrigger = () => dom.window.document.querySelector('summary[aria-label^="帳號選單"]');
+  const userMenu = () => userTrigger().parentElement;
 
   try {
     await render();
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "false");
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(mobileNavigation().open, false);
+    assert.equal(userMenu().open, false);
 
     await act(async () => mobileTrigger().focus());
     await act(async () => mobileTrigger().click());
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "true");
+    assert.equal(mobileNavigation().open, true);
     assert.ok(dom.window.document.getElementById(mobileTrigger().getAttribute("aria-controls")));
     assert.equal(dom.window.document.querySelector('a[aria-current="page"]').getAttribute("href"), "/board-games");
 
     await act(async () => {
       mobileTrigger().dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(mobileNavigation().open, false);
     assert.equal(dom.window.document.activeElement, mobileTrigger());
 
     await act(async () => mobileTrigger().click());
     await act(async () => userTrigger().focus());
     await act(async () => userTrigger().click());
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "false");
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "true");
+    assert.equal(mobileNavigation().open, false);
+    assert.equal(userMenu().open, true);
 
     const profileLink = dom.window.document.querySelector('a[href="/profile"]');
     await act(async () => profileLink.click());
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(userMenu().open, false);
+
+    await act(async () => userTrigger().click());
+    await act(async () => {
+      profileLink.focus();
+      profileLink.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    assert.equal(userMenu().open, false);
+    assert.equal(dom.window.document.activeElement, userTrigger());
 
     await act(async () => userTrigger().click());
     const outside = dom.window.document.getElementById("outside");
     await act(async () => outside.dispatchEvent(new dom.window.Event("pointerdown", { bubbles: true })));
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(userMenu().open, false);
 
-    await act(async () => userTrigger().click());
+    await act(async () => { userTrigger().focus(); userTrigger().click(); });
     await act(async () => outside.focus());
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(userMenu().open, false);
 
     await act(async () => mobileTrigger().click());
     pathname = "/announcements";
     await render();
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(mobileNavigation().open, false);
 
     await act(async () => userTrigger().click());
     pathname = "/settings";
     await render();
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(userMenu().open, false);
 
     pathname = "/board-games";
     await render();
     await act(async () => mobileTrigger().click());
     await act(async () => mediaListener({ matches: true }));
-    assert.equal(mobileTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(mobileNavigation().open, false);
 
     await act(async () => userTrigger().click());
     const logout = buttons().find((button) => button.textContent.includes("登出"));
     assert.ok(logout);
     await act(async () => logout.click());
-    assert.equal(userTrigger().getAttribute("aria-expanded"), "false");
+    assert.equal(userMenu().open, false);
   } finally {
     await act(async () => root.unmount());
     Object.assign(globalThis, previous);

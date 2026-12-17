@@ -8,6 +8,7 @@ import test from "node:test";
 import ts from "typescript";
 
 const require = createRequire(import.meta.url);
+require("next/dist/server/node-environment-baseline.js");
 const root = resolve(import.meta.dirname, "..");
 const read = (path) => readFileSync(resolve(root, path), "utf8");
 function load(path, mocks = {}) {
@@ -86,7 +87,7 @@ test("server render boundary reports once and Next serializer transports the app
  assert.match(safe.digest,/^app-error:/);const id=safe.digest.slice(10);assert.match(id,uuid);assert.doesNotMatch(safe.message,/secret|SQL/);assert.equal(logs.length,1);assert.ok(JSON.stringify(logs).includes(id));assert.doesNotMatch(JSON.stringify(logs),/private|token|secret/);
  const {onRequestError}=load("src/instrumentation.ts");const {createReactServerErrorHandler,createHTMLErrorHandler}=require("next/dist/server/app-render/create-error-handler.js");
  const errors=new Map();const rsc=createReactServerErrorHandler(false,false,errors,error=>onRequestError(error,{path:"/admin/users",method:"GET",headers:{}},{routeType:"render",routePath:"/admin/users",routerKind:"App Router"}));assert.equal(rsc(safe),"app-error:"+id);
- const html=createHTMLErrorHandler(false,false,errors,[],()=>{});assert.equal(html(safe),"app-error:"+id);assert.equal(logs.length,1);
+ const html=createHTMLErrorHandler(false,false,false,errors,[],()=>{});assert.equal(html(safe),"app-error:"+id);assert.equal(logs.length,1);
  assert.throws(()=>throwReportedRenderError(safe,"/admin/users"),e=>e===safe);assert.equal(logs.length,1);
 }));
 test("Next redirects and expected notFound control flow do not become incidents",()=>capture(logs=>{

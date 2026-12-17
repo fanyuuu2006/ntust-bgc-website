@@ -44,10 +44,10 @@ test("rankings validate query values and default to popular", () => {
   assert.equal(normalizeBoardGameRankingQuery({}).pageSize, 20);
   assert.equal(normalizeBoardGameRankingQuery({ pageSize: "50" }).pageSize, 50);
   assert.equal(normalizeBoardGameRankingQuery({ pageSize: "999" }).pageSize, 20);
-  assert.deepEqual(normalizeBoardGameRankingQuery({}), { ranking: { key: "popular", label: "綜合排行", description: "探索社團裡受歡迎的桌遊！" }, page: 1, pageSize: 20, search: undefined });
+  assert.deepEqual(normalizeBoardGameRankingQuery({}), { ranking: { key: "popular", label: "綜合", description: "依綜合指數排行。" }, page: 1, pageSize: 20, search: undefined });
   assert.equal(normalizeBoardGameRankingQuery({ ranking: "reviews", page: "3" }).ranking.key, "reviews");
   assert.equal(normalizeBoardGameRankingQuery({ ranking: "invalid", page: "-2" }).ranking.key, "popular");
-  assert.equal(normalizeBoardGameRankingQuery({ ranking: "rating" }).ranking.description, "一起看看大家最推薦哪些桌遊！");
+  assert.match(normalizeBoardGameRankingQuery({ ranking: "rating" }).ranking.description, /考量評分人數/);
   assert.equal(normalizeBoardGameRankingQuery({ ranking: ["rating", "borrowed"] }).ranking.key, "popular");
   assert.equal(normalizeBoardGameRankingQuery({ q: "  卡坦島  " }).search, "卡坦島");
   assert.equal(normalizeBoardGameRankingQuery({ q: "x".repeat(101) }).search, undefined);
@@ -121,7 +121,7 @@ test("public borrowing ranking uses concise copy without changing its status sem
     source("src/app/(public)/rankings/ranking-config.ts"),
     source("src/components/(public)/rankings/BoardGameRankingList.tsx"),
   ]);
-  assert.match(config, /看看哪些桌遊最常被借走/);
+  assert.match(config, /依完成借用次數排行/);
   assert.match(list, /次借用/);
   assert.doesNotMatch(config, /已借出或已歸還的成功借用紀錄/);
   assert.doesNotMatch(list, /次成功借用/);
@@ -153,7 +153,7 @@ test("public routes expose an extensible hub, four board-game rankings and SSR p
   assert.match(list, /RatingStars/);
   assert.doesNotMatch(list, /樣本較少/);
   assert.doesNotMatch(genericList, /BoardGame|board-game/);
-  assert.match(navigation, /label: "排行", href: "\/rankings"/);
+  assert.match(navigation, /href: "\/rankings"/);
   assert.match(sitemap, /"\/rankings"/);
   assert.match(sitemap, /"\/rankings\/board-games"/);
   assert.match(sitemap, /"\/rankings\/reviews"/);
@@ -195,13 +195,11 @@ test("contributor ranking distinguishes search empty state from an empty leaderb
   assert.match(sourceText, /emptyWithinContainer/);
 });
 
-test("contributor ranking keeps its public metadata and loading copy readable", async () => {
+test("contributor ranking keeps its public metadata and heading readable", async () => {
   const page = await source("src/app/(public)/rankings/contributors/page.tsx");
-  const loading = await source("src/app/(public)/rankings/loading.tsx");
   assert.match(page, /title: "評論貢獻排行"/);
   assert.match(page, /description: "看看誰分享了最多桌遊心得！"/);
-  assert.match(page, /<PageHeader eyebrow="排行榜"/);
-  assert.match(loading, /aria-label="排行榜載入中"/);
+  assert.match(page, /<PageHeader/);
 });
 
 test("filtered ranking results render their original global ranks across result pages", () => {
@@ -276,37 +274,30 @@ test("all ranks use one leaderboard list and the top three keep subtle semantic 
   for (const rank of [1, 2, 3, 4]) assert.match(html, new RegExp(`aria-label="第 ${rank} 名"`));
   assert.equal((html.match(/href="\/board-games\//g) ?? []).length, 4);
   assert.equal((html.match(/<li/g) ?? []).length, 4);
-  assert.match(html, /--status-warning/);
-  assert.match(html, /--text-secondary/);
-  assert.match(html, /--status-danger/);
+  assert.equal((html.match(/role="img" aria-label="第 /g) ?? []).length, 4);
+  for (const face of ["#f4cb62", "#ccd6e1", "#db9e75"]) assert.match(html, new RegExp(`fill="${face}"`));
+  assert.doesNotMatch(html, /--status-warning|--status-danger/);
   assert.match(html, /\u7d9c\u5408\u6307\u6578 87\.5/);
   assert.equal(html.includes("87.5 / 100"), false);
   const rankingListSource = await source("src/components/(public)/rankings/RankingList.tsx");
   assert.match(rankingListSource, /Medal/);
-  assert.match(rankingListSource, /sr-only/);
   const infoDialogSource = await source("src/components/(public)/rankings/RankingInfoDialog.tsx");
   assert.match(infoDialogSource, /排行說明/);
   await assert.rejects(source("src/components/(public)/rankings/RankingPodium.tsx"), { code: "ENOENT" });
 });
 
-test("ranking controls preserve search and use a single-row scrollable tab layout", async () => {
+test("ranking controls preserve search and wrap category links on narrow layouts", async () => {
   const [navigation, searchForm, list] = await Promise.all([
     source("src/components/(public)/rankings/RankingNavigation.tsx"),
     source("src/components/(public)/rankings/BoardGameRankingSearchForm.tsx"),
     source("src/components/(public)/rankings/RankingList.tsx"),
   ]);
-  assert.match(navigation, /"use client"/);
-  assert.match(navigation, /overflow-x-auto/);
-  assert.match(navigation, /\[scrollbar-width:none\]/);
-  assert.match(navigation, /\[&::-webkit-scrollbar\]:hidden/);
-  assert.match(navigation, /min-w-max flex-nowrap/);
+  assert.match(navigation, /flex flex-wrap/);
   assert.match(navigation, /min-h-11/);
   assert.match(navigation, /border-b-2/);
   assert.match(navigation, /border-transparent/);
-  assert.match(navigation, /scrollIntoView/);
-  assert.match(navigation, /inline: "nearest"/);
   assert.match(navigation, /aria-current/);
-  assert.doesNotMatch(navigation, /grid-cols-2|sm:flex-wrap|rounded-xl/);
+  assert.doesNotMatch(navigation, /overflow-x-auto|scrollIntoView/);
   assert.match(navigation, /params\.set\("q", search\)/);
   assert.match(searchForm, /method="GET"/);
   assert.match(searchForm, /maxLength=\{BOARD_GAME_RANKING_SEARCH_MAX_LENGTH\}/);

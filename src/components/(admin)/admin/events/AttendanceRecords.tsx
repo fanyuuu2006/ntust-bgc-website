@@ -3,7 +3,7 @@
 import { buildAdminReturnHref } from "@/utils/admin-return";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
 import { AdminBulkActionBar } from "@/components/(admin)/admin/AdminBulkActionBar";
-import { AdminMobileBulkModeButton } from "@/components/(admin)/admin/AdminMobileBulkModeButton";
+import { AdminCardSelectionActions } from "@/components/(admin)/admin/AdminCardSelectionActions";
 import { AdminSelectionCheckbox } from "@/components/(admin)/admin/AdminSelectionCheckbox";
 import { AdminUserLink } from "@/components/(admin)/admin/users/AdminUserLink";
 import { useState } from "react";
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/Table";
 import { apiClient } from "@/libs/api/client";
+import { useToast } from "@/contexts/ToastContext";
 import type { EventAttendanceId, User, UserProfile } from "@/types/database";
 import { formatDateTime, formatTaipeiDateTimeLocal, parseTaipeiDateTimeLocal } from "@/utils/date";
 import { useCurrentPageSelection } from "@/hooks/useCurrentPageSelection";
@@ -47,15 +48,22 @@ export function AttendanceRecords({
   eventName,
   records,
   hasQuery = false,
+  summary,
   returnTo = "/admin/events",
+  returnPath = `/admin/events/${eventId}`,
+  clearHref,
 }: {
   eventId: string;
   eventName: string;
   records: AttendanceRecord[];
   hasQuery?: boolean;
+  summary?: React.ReactNode;
   returnTo?: string;
+  returnPath?: string;
+  clearHref?: string;
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [selectedAttendance, setSelectedAttendance] = useState<{ record: AttendanceRecord; action: "edit" | "delete" } | null>(null);
   const [values, setValues] = useState<AttendanceFormValues>({ status: "present", attended_at: "" });
   const [isSaving, setIsSaving] = useState(false);
@@ -130,6 +138,7 @@ export function AttendanceRecords({
         },
       });
       setSelectedAttendance(null);
+      showToast("success", "出席紀錄已更新");
       router.refresh();
     } catch (caught) {
       setEditError(caught instanceof Error ? caught.message : "更新簽到紀錄失敗，請稍後再試。");
@@ -146,6 +155,7 @@ export function AttendanceRecords({
     try {
       await apiClient(`/api/admin/events/${eventId}/attendances/${deletingAttendance.id}`, { method: "DELETE" });
       setSelectedAttendance(null);
+      showToast("success", "出席紀錄已刪除");
       router.refresh();
     } catch (caught) {
       setDeleteError(caught instanceof Error ? caught.message : "刪除簽到紀錄失敗，請稍後再試。");
@@ -204,7 +214,7 @@ export function AttendanceRecords({
     return hasQuery ? (
       <QueryEmptyState
         title="找不到符合條件的簽到紀錄"
-        clearHref={buildAdminReturnHref(`/admin/events/${eventId}`, returnTo, "/admin/events")}
+        clearHref={clearHref ?? buildAdminReturnHref(returnPath, returnTo, "/admin/events")}
       />
     ) : (
       <EmptyState title="目前還沒有簽到紀錄" description="可由上方按鈕手動新增簽到紀錄。" />
@@ -220,13 +230,14 @@ export function AttendanceRecords({
         />
       ) : null}
 
-      <AdminMobileBulkModeButton active={mobileBulkMode} disabled={isMutating} selectedCount={selectedCount} selectionControl={<div className="flex items-center gap-1 text-sm"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有簽到紀錄" />全選本頁</div>} onChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }} />
-
-      {selectedCount > 0 ? (
         <AdminBulkActionBar
+          summary={summary}
+          mobileMode={mobileBulkMode}
+          onMobileModeChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }}
+          selectPage={<div className="flex items-center gap-1 text-xs whitespace-nowrap"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面的所有簽到紀錄" />全選本頁</div>}
           selectedCount={selectedCount}
           disabled={isMutating}
-          mobilePresentation="panel"
+
           mobileActions={
             <>
               <label className="grid min-w-0 gap-1.5 text-sm font-medium text-(--text-primary)">
@@ -306,10 +317,9 @@ export function AttendanceRecords({
           {bulkAction === "delete" ? "批次刪除" : "批次更新"}
         </Button>
         </AdminBulkActionBar>
-      ) : null}
 
-      <AdminListSection className="hidden lg:block">
-        <Table className="min-w-[960px]">
+      <AdminListSection scrollLabel="活動簽到紀錄資料表捲動區" className="hidden lg:block">
+        <Table aria-label="活動簽到紀錄" className="min-w-[960px]">
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">
@@ -341,15 +351,16 @@ export function AttendanceRecords({
                     label={`選取 ${record.user.name} 的簽到紀錄`}
                   />
                 </TableCell>
-                <TableCell className="min-w-32 font-medium">
+                <TableCell className="min-w-32 max-w-52 font-medium">
                   <Link
                     href={`/admin/users/${record.user.id}`}
-                    className="wrap-anywhere text-(--interactive-primary) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
+                    className="line-clamp-2 wrap-anywhere text-(--interactive-primary) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)"
+                    title={record.user.name}
                   >
                     {record.user.name}
                   </Link>
                 </TableCell>
-                <TableCell className="min-w-32">{emptyValue(record.profile?.real_name)}</TableCell>
+                <TableCell className="min-w-32 max-w-48 wrap-anywhere">{emptyValue(record.profile?.real_name)}</TableCell>
                 <TableCell className="min-w-52 break-all">{record.user.email}</TableCell>
                 <TableCell className="min-w-28">{emptyValue(record.profile?.student_id)}</TableCell>
                 <TableCell className="whitespace-nowrap"><AttendanceStatusBadge status={record.status} /></TableCell>
@@ -363,16 +374,10 @@ export function AttendanceRecords({
 
       <div className="grid gap-2.5 lg:hidden">
         {records.map((record) => (
-          <Card key={record.id} className="w-full min-w-0 max-w-full p-3 sm:p-4">
+          <Card key={record.id} selected={mobileBulkMode && selectedIds.has(record.id)} className="w-full min-w-0 max-w-full p-3 sm:p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                {mobileBulkMode ? <AdminSelectionCheckbox
-                  checked={selectedIds.has(record.id)}
-                  disabled={isMutating}
-                  onCheckedChange={(checked) => setAttendanceSelected(record.id, checked)}
-                  label={`選取 ${record.user.name} 的簽到紀錄`}
-                  containerClassName="-mt-1 -ml-1"
-                /> : null}
+
                 <AdminUserLink
                   userId={record.user.id}
                   identity={{
@@ -391,7 +396,22 @@ export function AttendanceRecords({
               <p className="min-w-0"><span className="block text-(--muted)">學號</span>{emptyValue(record.profile?.student_id)}</p>
               <p className="min-w-0"><span className="block text-(--muted)">簽到時間</span>{formatDateTime(record.attended_at)}</p>
             </div>
-            {!mobileBulkMode ? <div className="mt-3 flex flex-wrap gap-2 border-t border-(--border-muted) pt-3"><AttendanceRowActions record={record} disabled={isMutating} onEdit={openEditDialog} onDelete={openDeleteDialog} /></div> : null}
+            <AdminCardSelectionActions
+              active={mobileBulkMode}
+              className="mt-3"
+              checkbox={
+                <AdminSelectionCheckbox showLabel
+                  checked={selectedIds.has(record.id)}
+                  disabled={isMutating}
+                  onCheckedChange={(checked) => setAttendanceSelected(record.id, checked)}
+                  label={`選取 ${record.user.name} 的簽到紀錄`}
+                />
+              }
+            >
+              <div className="flex flex-wrap gap-2">
+                <AttendanceRowActions record={record} disabled={isMutating} onEdit={openEditDialog} onDelete={openDeleteDialog} />
+              </div>
+            </AdminCardSelectionActions>
           </Card>
         ))}
       </div>

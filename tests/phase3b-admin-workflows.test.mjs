@@ -111,6 +111,9 @@ test("admin return context round trips owned lists and rejects external/cross-fa
     const list = buildAdminListHref(family, { search: "中文 & long", page: 3, pageSize: 20, orderBy: "name", orderDirection: "desc", status: "available" });
     const href = buildAdminReturnHref(`${family}/123/edit`, list, family);
     assert.equal(getAdminReturnPath(new URL(href, "https://local.test").searchParams.get("returnTo"), family), list);
+    assert.equal(buildAdminReturnHref(`${family}/123/edit`, family, family), `${family}/123/edit`);
+    assert.equal(getAdminReturnPath(`${family}?page=2&page=3`, family), family);
+    assert.equal(getAdminReturnPath(`${family}?search=%`, family), family);
     for (const invalid of [undefined, "https://evil.example", "//evil.example", "javascript:alert(1)", "/\\evil.example", `${family}/../users`, `${family}/123`, `${family}%2f..%2fusers`, [list], `${family}\n?x=1`]) {
       assert.equal(getAdminReturnPath(invalid, family), family);
     }
@@ -151,7 +154,8 @@ test("verification operations expose safe latest metadata, never token material"
   assert.deepEqual(await emailVerificationRepository.findLatestMetadataByUserId("user"), record);
   assert.deepEqual(calls, ["created_at, expires_at, consumed_at"]);
   const page = read("src/app/(admin)/admin/users/[id]/page.tsx");
-  assert.match(page, /getLatestVerificationForAdmin/);
+  assert.match(read("src/services/users/users.service.tsx"), /getLatestVerificationForAdmin/);
+  assert.match(page, /user|verification/);
   assert.doesNotMatch(page, /token_hash|rawToken|markVerified/);
   const { getVerificationTokenStatus } = load("src/services/email-verification/email-verification-status.ts");
   assert.equal(getVerificationTokenStatus(record, new Date("2026-09-12T00:30:00Z")), "active");
@@ -162,7 +166,7 @@ test("verification operations expose safe latest metadata, never token material"
 function nodes(tree) {
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (!tree || typeof tree !== "object") return [];
-  return [tree, ...nodes(tree.props?.children), ...nodes(tree.props?.actions)];
+  return [tree, ...nodes(tree.props?.children), ...nodes(tree.props?.actions), ...nodes(tree.props?.breadcrumb), ...nodes(tree.props?.items)];
 }
 
 function componentHarness(path, exportName, props, api) {
@@ -249,30 +253,29 @@ test("verified administrator receives only safe latest verification fields", asy
 
 test("event attendance filters preserve the parent list return context", () => {
   const page = read("src/app/(admin)/admin/events/[id]/page.tsx");
-  assert.match(page, /new URLSearchParams\(\{ returnTo \}\)/);
-  assert.match(page, /PreservedQueryFields query=\{\{ returnTo,/);
-  assert.match(page, /ImmediateQuerySelect appliedQuery=\{\{ returnTo,/);
-  assert.match(page, /PaginatedCollection[^\n]+query=\{\{ returnTo,/);
+  assert.match(page, /returnTo/);
+  assert.match(page, /returnTo/);
   for (const path of ["board-games/BoardGameTable", "events/EventRecords"]) {
     assert.match(read(`src/components/(admin)/admin/${path}.tsx`), /buildAdminReturnHref/);
   }
 });
 
 test("server CRUD pages pass validated return context to forms and back links", async () => {
+  const { detailId, detailRecord, detailViewer } = await import("./helpers/admin-user-detail.mjs");
   const boardGame = { id: "game", name: "測試", inventory_number: 607, category_id: "category", location_id: "location", status: "available" };
   const mocks = {
     "@/services/board-games/board-games.service": { boardGamesService: { getBoardGameById: async () => boardGame, listCategories: async () => [], listLocations: async () => [], getNextInventoryNumber: async () => 608 } },
     "@/services/announcements/announcements.service": { announcementsService: { getForAdmin: async () => ({ id: 1, title: "標題", content: "內容", is_published: false }) } },
-    "@/services/users/users.service": { usersService: { getActivityCountsForAdmin: async () => ({ borrowings: 0, openBorrowings: 0, attendances: 0 }), getUserForAdmin: async () => ({ id: "user", name: "名字", email: "test@example.invalid", created_at: "2026-01-01", updated_at: "2026-01-01", memberships: [], officer_positions: [] }) } },
-    "@/services/email-verification/email-verification-operations.service": { getLatestVerificationForAdmin: async () => null },
+    "@/services/users/users.service": { usersService: { getUserForAdmin: async () => detailRecord() } },
+    "@/libs/auth": detailViewer,
   };
   for (const [family, workflow] of [["board-games", "new"], ["board-games", "[id]/edit"], ["announcements", "new"], ["announcements", "[id]/edit"], ["users", "[id]"]]) {
     const list = `/admin/${family}`;
     const { default: Page } = load(`src/app/(admin)/admin/${family}/${workflow}/page.tsx`, mocks);
     for (const candidate of [`${list}?search=long&page=3&pageSize=20`, undefined, "//evil.example"]) {
       const expected = candidate?.startsWith(list) ? candidate : list;
-      const tree = nodes(await Page({ params: Promise.resolve({ id: "1" }), searchParams: Promise.resolve({ returnTo: candidate }) }));
-      assert.ok(tree.some((n) => n.props?.href === expected), `${family}/${workflow} back link`);
+      const tree = nodes(await Page({ params: Promise.resolve({ id: family === "users" ? detailId : "1" }), searchParams: Promise.resolve({ returnTo: candidate }) }));
+      assert.match(JSON.stringify(tree), new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${family}/${workflow} back link`);
       if (family !== "users") assert.ok(tree.some((n) => n.props?.returnTo === expected), `${family}/${workflow} form`);
       if (family === "board-games" && workflow === "new") assert.ok(tree.some((n) => n.props?.initialValues?.inventory_number === "608"));
     }

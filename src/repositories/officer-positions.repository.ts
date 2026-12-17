@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 
 import { supabase } from "@/libs/supabase/server";
 import { throwRepositoryError } from "@/repositories/shared/errors";
@@ -59,7 +60,9 @@ export const officerPositionsRepository = {
       }
       query = query.or(predicates.join(","));
     }
-    const { data, error, count } = await query.order("created_at", { ascending: options.orderDirection === "asc" }).range(from, to);
+    const { data, error, count } = await readCountedRange(query
+      .order("created_at", { ascending: options.orderDirection === "asc" })
+      .order("id", { ascending: true }), from, to);
     if (error) throwRepositoryError("讀取幹部職位失敗", error);
     return buildPaginationResult<OfficerPosition>(data ?? [], count, page, pageSize);
   },
@@ -87,12 +90,12 @@ export const officerPositionsRepository = {
 
     const orderDirection = options.orderDirection ?? "desc";
 
-    const { data, error, count } = await supabase
+    const { data, error, count } = await readCountedRange(supabase
       .from("officer_positions")
       .select("*", { count: "exact" })
       .eq("user_id", userId)
       .order("created_at", { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true }), from, to);
 
     if (error) {
       throwRepositoryError("取得使用者幹部職位紀錄失敗", error);

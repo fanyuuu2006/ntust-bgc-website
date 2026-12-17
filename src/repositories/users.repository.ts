@@ -1,4 +1,5 @@
 import "server-only";
+import { readCountedRange } from "@/repositories/shared/postgrest";
 import type { User } from "@/types/database";
 import { throwRepositoryError } from "./shared/errors";
 import { supabase } from "@/libs/supabase/server";
@@ -6,7 +7,7 @@ import {
   buildPaginationResult,
   normalizePaginationOptions,
 } from "./shared/pagination";
-import { buildIlikeSearch } from "./shared/search";
+import { assertCompleteSearch, buildIlikeSearch } from "./shared/search";
 import { OrderOptions, PaginationQuery } from "./shared/types";
 
 export type UserEmailVerificationFilter = "verified" | "unverified";
@@ -27,16 +28,17 @@ type FindManyUsersOptions = PaginationQuery &
   };
 
 export const usersRepository = {
-  findIdsBySearch: async (search: string): Promise<string[]> => {
+  findIdsBySearch: async (search: string, requireComplete = false): Promise<string[]> => {
     const keyword = search.trim();
     if (!keyword) return [];
 
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from("users")
-      .select("id")
+      .select("id", requireComplete ? { count: "exact" } : undefined)
       .or(buildIlikeSearch(["name", "email"], keyword));
 
     if (error) throwRepositoryError("依關鍵字取得用戶 ID 失敗", error);
+    if (requireComplete) assertCompleteSearch(count, data?.length ?? 0);
     return (data ?? []).map((user) => user.id);
   },
 
@@ -72,9 +74,9 @@ export const usersRepository = {
 
     query = query
       .order(orderBy, { ascending: orderDirection === "asc" })
-      .range(from, to);
+      .order("id", { ascending: true });
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await readCountedRange(query, from, to);
     if (error) throwRepositoryError("取得用戶列表失敗", error);
 
     return buildPaginationResult<User>(data ?? [], count, page, pageSize);
@@ -87,6 +89,16 @@ export const usersRepository = {
       .eq("id", id)
       .maybeSingle();
     if (error) throwRepositoryError("依 ID 尋找用戶失敗", error, purpose);
+    return data;
+  },
+
+  findAdminDetailById: async (id: string) => {
+    const { data, error } = await supabase
+      .from("users")
+      .select("id,name,avatar,email,email_verified_at,closed_at,created_at,updated_at")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throwRepositoryError("取得使用者管理詳情失敗", error);
     return data;
   },
 

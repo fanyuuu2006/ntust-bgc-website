@@ -54,63 +54,25 @@ const props = {
   activeFilterCount: 2,
 };
 
-test("public Board Game filters expose controlled disclosure state and preserve drafts", async () => {
+test("public Board Game popover renders the applied filter defaults and GET fields", async () => {
   const { BoardGameFilterDisclosure } = load(
     "src/components/(public)/board-games/BoardGameFilterDisclosure.tsx",
-    { "next/navigation": { useRouter: () => ({ push() {} }) } },
+    {
+      "next/navigation": { useRouter: () => ({ push() {} }) },
+      "./AnchoredPopover.module.css": { default: { panel: "panel" } },
+    },
   );
-
   await withDom(async ({ dom, host, root }) => {
     await act(async () => root.render(createElement(BoardGameFilterDisclosure, props)));
     const trigger = host.querySelector('button[aria-controls]');
     const panel = dom.window.document.getElementById(trigger.getAttribute("aria-controls"));
-    const checkboxes = panel.querySelectorAll('input[type="checkbox"]');
-
-    assert.equal(trigger.tagName, "BUTTON");
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(panel.hidden, true);
-    assert.equal(checkboxes[0].checked, true);
-    assert.equal(checkboxes[1].checked, true);
-
-    await act(async () => trigger.click());
-    assert.equal(trigger.getAttribute("aria-expanded"), "true");
-    assert.equal(panel.hidden, false);
-
-    checkboxes[2].checked = true;
-    await act(async () => trigger.click());
-    assert.equal(panel.hidden, true);
-    await act(async () => trigger.click());
-    assert.equal(checkboxes[2].checked, true);
-
-    checkboxes[2].focus();
-    await act(async () => dom.window.document.dispatchEvent(
-      new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-    ));
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(panel.hidden, true);
-    assert.equal(dom.window.document.activeElement, trigger);
-  });
-});
-
-test("outside pointer closes public filters without stealing focus", async () => {
-  const { BoardGameFilterDisclosure } = load(
-    "src/components/(public)/board-games/BoardGameFilterDisclosure.tsx",
-    { "next/navigation": { useRouter: () => ({ push() {} }) } },
-  );
-
-  await withDom(async ({ dom, host, root }) => {
-    await act(async () => root.render(createElement(BoardGameFilterDisclosure, props)));
-    const trigger = host.querySelector('button[aria-controls]');
-    await act(async () => trigger.click());
-
-    const outside = dom.window.document.querySelector("#outside");
-    outside.focus();
-    await act(async () => outside.dispatchEvent(
-      new dom.window.MouseEvent("pointerdown", { bubbles: true }),
-    ));
-
-    assert.equal(trigger.getAttribute("aria-expanded"), "false");
-    assert.equal(dom.window.document.activeElement, outside);
-    assert.equal(dom.window.document.getElementById(trigger.getAttribute("aria-controls")).hidden, true);
+    assert.equal(trigger.getAttribute("popovertarget"), panel.id);
+    assert.equal(panel.getAttribute("popover"), "auto");
+    assert.deepEqual(Array.from(panel.querySelectorAll('input[type="checkbox"]'), input => input.checked), [true, true, false]);
+    const form = panel.querySelector("form");
+    assert.equal(form.method, "get");
+    assert.equal(new URL(form.action).pathname, "/board-games");
+    assert.equal(form.elements.namedItem("search").value, "strategy");
+    assert.equal(form.elements.namedItem("sort").value, "popular");
   });
 });

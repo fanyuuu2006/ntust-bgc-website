@@ -110,18 +110,38 @@ function BorrowingLifecycle({
   }
 
   if (borrowing.status === "approved") {
-    return <div className="min-w-0 space-y-1"><LifecycleMessage message="已核准，等待領取" timestampLabel="核准於" timestamp={borrowing.approved_at} /><LifecycleFacts borrowing={borrowing} include={["created_at", "approved_at"]} /></div>;
+    return (
+      <div className="min-w-0 space-y-1">
+        <LifecycleMessage message="等待領取" timestampLabel="核准於" timestamp={borrowing.approved_at} />
+        <LifecycleFacts borrowing={borrowing} include={["created_at"]} />
+      </div>
+    );
   }
 
   if (borrowing.status === "returned") {
-    return <div className="min-w-0 space-y-1"><LifecycleMessage message={borrowing.returned_at ? `${formatDateTime(borrowing.returned_at)} 已歸還` : "已完成歸還"} /><LifecycleFacts borrowing={borrowing} include={["created_at", "approved_at", "borrowed_at", "returned_at"]} /></div>;
+    return (
+      <div className="min-w-0 space-y-1">
+        <LifecycleMessage timestampLabel="歸還於" timestamp={borrowing.returned_at} />
+        <LifecycleFacts borrowing={borrowing} include={["created_at", "approved_at", "borrowed_at"]} />
+      </div>
+    );
   }
 
   if (borrowing.status === "cancelled") {
-    return <div className="min-w-0 space-y-1"><LifecycleMessage message="借用申請已取消" timestampLabel="取消於" timestamp={borrowing.cancelled_at} /><LifecycleFacts borrowing={borrowing} include={["created_at", "cancelled_at"]} /></div>;
+    return (
+      <div className="min-w-0 space-y-1">
+        <LifecycleMessage timestampLabel="取消於" timestamp={borrowing.cancelled_at} />
+        <LifecycleFacts borrowing={borrowing} include={["created_at"]} />
+      </div>
+    );
   }
 
-  return <div className="min-w-0 space-y-1"><LifecycleMessage message="申請未獲核准" timestampLabel="拒絕於" timestamp={borrowing.rejected_at} /><LifecycleFacts borrowing={borrowing} include={["created_at", "rejected_at"]} /></div>;
+  return (
+    <div className="min-w-0 space-y-1">
+      <LifecycleMessage timestampLabel="拒絕於" timestamp={borrowing.rejected_at} />
+      <LifecycleFacts borrowing={borrowing} include={["created_at"]} />
+    </div>
+  );
 }
 
 function LifecycleMessage({
@@ -129,27 +149,29 @@ function LifecycleMessage({
   timestampLabel,
   timestamp,
 }: {
-  message: string;
-  timestampLabel?: string;
+  message?: string;
+  timestampLabel: string;
   timestamp?: string | null;
 }) {
+  if (!message && !timestamp) return null;
+
   return (
     <div className="min-w-0 space-y-1">
-      <p className="wrap-anywhere text-sm font-medium text-(--text-secondary)">{message}</p>
+      {message ? <p className="wrap-anywhere text-sm font-medium text-(--text-secondary)">{message}</p> : null}
       {timestamp ? (
-        <p className="wrap-anywhere text-xs leading-5 text-(--text-muted)">
-          {timestampLabel} {formatDateTime(timestamp)}
+        <p className={message ? "wrap-anywhere text-xs leading-5 text-(--text-muted)" : "wrap-anywhere text-sm font-medium text-(--text-secondary)"}>
+          {timestampLabel} <time dateTime={timestamp}>{formatDateTime(timestamp)}</time>
         </p>
       ) : null}
     </div>
   );
 }
 
-type LifecycleTimestampKey = "created_at" | "approved_at" | "borrowed_at" | "returned_at" | "rejected_at" | "cancelled_at";
+type LifecycleTimestampKey = "created_at" | "approved_at" | "borrowed_at";
 
 function LifecycleFacts({ borrowing, include }: { borrowing: UserBorrowingListItem; include: LifecycleTimestampKey[] }) {
   const labels: Record<LifecycleTimestampKey, string> = {
-    created_at: "申請", approved_at: "核准", borrowed_at: "領取", returned_at: "歸還", rejected_at: "拒絕", cancelled_at: "取消",
+    created_at: "申請", approved_at: "核准", borrowed_at: "領取",
   };
   const facts = include.flatMap((key) => {
     const date = formatCompactLifecycleDate(borrowing[key], borrowing.created_at);

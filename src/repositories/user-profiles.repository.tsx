@@ -3,7 +3,7 @@ import "server-only";
 import { supabase } from "@/libs/supabase/server";
 import type { UserProfile } from "@/types/database";
 import { throwRepositoryError } from "./shared/errors";
-import { buildIlikeSearch } from "./shared/search";
+import { assertCompleteSearch, buildIlikeSearch } from "./shared/search";
 
 export type CreateUserProfileInput = Partial<
   Omit<UserProfile, "id" | "user_id" | "created_at" | "updated_at">
@@ -17,16 +17,17 @@ export type AdminUserProfileIdentityRow = Pick<
 >;
 
 export const userProfilesRepository = {
-  findUserIdsBySearch: async (search: string): Promise<string[]> => {
+  findUserIdsBySearch: async (search: string, requireComplete = false): Promise<string[]> => {
     const keyword = search.trim();
     if (!keyword) return [];
 
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from("user_profiles")
-      .select("user_id")
+      .select("user_id", requireComplete ? { count: "exact" } : undefined)
       .or(buildIlikeSearch(["real_name", "student_id"], keyword));
 
     if (error) throwRepositoryError("依關鍵字取得個人資料用戶 ID 失敗", error);
+    if (requireComplete) assertCompleteSearch(count, data?.length ?? 0);
     return (data ?? []).map((profile) => profile.user_id);
   },
 

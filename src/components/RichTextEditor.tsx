@@ -63,7 +63,9 @@ function validateImageFile(file: File): string | null {
   return null;
 }
 
-function imageFileLabel(file: File, source: "picker" | "clipboard"): string {
+type ImageFileSource = "picker" | "clipboard";
+
+function imageFileLabel(file: File, source: ImageFileSource): string {
   if (
     source === "clipboard" &&
     (!file.name || /^image\.(?:jpe?g|png|webp)$/i.test(file.name))
@@ -155,9 +157,7 @@ export function RichTextEditor({
   const [linkSelection, setLinkSelection] = useState<{ from: number; to: number; existing: boolean } | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imageFileSource, setImageFileSource] = useState<
-    "picker" | "clipboard"
-  >("picker");
+  const [imageFileSource, setImageFileSource] = useState<ImageFileSource>("picker");
   const [imageAlt, setImageAlt] = useState("");
   const [imageCaption, setImageCaption] = useState("");
   const [imageDecorative, setImageDecorative] = useState(false);
@@ -170,6 +170,8 @@ export function RichTextEditor({
     existing: RichImageNode | null;
   } | null>(null);
   const imageFileRef = useRef<HTMLInputElement>(null);
+  const editingImage = !!imageTarget?.existing;
+  const canRetryImage = !!imageFile && !validateImageFile(imageFile);
   useEffect(() => () => {
     if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl);
   }, [imagePreviewUrl]);
@@ -212,7 +214,7 @@ export function RichTextEditor({
               candidate.type as (typeof RICH_CONTENT_IMAGE_MIME_TYPES)[number],
             ),
           ) ?? imageFiles[0];
-        void uploadAndInsert(file, view.state.selection.from);
+        void uploadAndInsert(file, view.state.selection.from, "clipboard");
         return true;
       },
       handleDOMEvents: {
@@ -246,7 +248,8 @@ export function RichTextEditor({
     },
   });
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    // 啟用或停用編輯只改變介面狀態，避免表單將舊版內容判為已修改。
+    editor?.setEditable(!disabled, false);
     editor?.view.dom.setAttribute("aria-invalid", String(invalid));
     if (invalid)
       editor?.view.dom.setAttribute("aria-describedby", `${id}-error`);
@@ -434,12 +437,7 @@ export function RichTextEditor({
     });
   }
 
-  function validateImageForm(): string | null {
-    if (!imageTarget?.existing) {
-      if (!imageFile) return "請選擇一張圖片。";
-      const fileError = validateImageFile(imageFile);
-      if (fileError) return fileError;
-    }
+  function validateImageSettings(): string | null {
     if (!imageDecorative && !imageAlt.trim()) {
       return "請輸入圖片說明，或將圖片標示為裝飾。";
     }
@@ -448,8 +446,11 @@ export function RichTextEditor({
     return null;
   }
 
-  async function uploadAndInsert(file: File, position: number) {
+  async function uploadAndInsert(file: File, position: number, source: ImageFileSource = "picker") {
     if (!editor || disabled || imagePending) return;
+    setImageTarget({ position, existing: null });
+    setImageFile(file);
+    setImageFileSource(source);
     const startedAt = typeof performance !== "undefined" ? performance.now() : 0;
     const fileError = validateImageFile(file);
     if (fileError) {
@@ -506,84 +507,36 @@ export function RichTextEditor({
     }
   }
 
-  async function applyImage() {
-    if (!editor || disabled || !imageTarget || imagePending) return;
-    const validationError = validateImageForm();
+  function applyImageSettings() {
+    if (!editor || disabled || !imageTarget?.existing || imagePending) return;
+    const validationError = validateImageSettings();
     if (validationError) {
       setImageError(validationError);
       return;
     }
     setImageError("");
-    setImagePending(true);
-    try {
-      let src = imageTarget.existing?.attrs.src;
-      if (!src) {
-        const formData = new FormData();
-        formData.append("file", imageFile!);
-        const response = await fetch("/api/admin/rich-content/images", {
-          method: "POST",
-          body: formData,
-        });
-        const payload = await response.json().catch(() => null) as
-          | { data?: { src?: unknown }; message?: unknown }
-          | null;
-        if (!response.ok) {
-          throw new Error(
-            typeof payload?.message === "string"
-              ? payload.message
-              : "圖片上傳失敗，請稍後再試。",
-          );
-        }
-        if (
-          typeof payload?.data?.src !== "string" ||
-          !isCanonicalRichContentImageUrl(payload.data.src)
-        ) throw new Error("圖片服務回傳了無效的網址，請稍後再試。");
-        src = payload.data.src;
-      }
-      const node: RichImageNode = {
-        type: "image",
-        attrs: {
-          src,
-          alt: imageDecorative ? "" : imageAlt.trim(),
-          caption: imageCaption.trim() || null,
-          decorative: imageDecorative,
-        },
-      };
-      const { position, existing } = imageTarget;
-      if (existing && editor.state.doc.nodeAt(position)?.type.name === "image") {
-        editor.chain().command(({ tr }) => {
-          tr.setNodeMarkup(position, undefined, node.attrs);
-          return true;
-        }).run();
-      } else {
-        const safePosition = Math.min(
-          Math.max(position, 0),
-          editor.state.doc.content.size,
-        );
-        const inserted = editor.commands.insertContentAt(safePosition, node);
-        if (!inserted) editor.commands.insertContentAt(editor.state.doc.content.size, node);
-      }
-      setImagePending(false);
-      setImageOpen(false);
-      setImageTarget(null);
-      resetImageForm();
-      requestAnimationFrame(() => {
-        if (editor.isDestroyed) return;
-        editor.commands.focus(undefined, { scrollIntoView: false });
-      });
-    } catch (error) {
-      setImagePending(false);
-      setImageError(
-        error instanceof Error ? error.message : "圖片上傳失敗，請稍後再試。",
-      );
+    const { position, existing } = imageTarget;
+    if (editor.state.doc.nodeAt(position)?.type.name !== "image") {
+      setImageError("這張圖片已不在原來的位置，請關閉後重新選取圖片。");
+      return;
     }
+    editor.chain().command(({ tr }) => {
+      tr.setNodeMarkup(position, undefined, {
+        src: existing.attrs.src,
+        alt: imageDecorative ? "" : imageAlt.trim(),
+        caption: imageCaption.trim() || null,
+        decorative: imageDecorative,
+      });
+      return true;
+    }).run();
+    closeImage();
   }
   const actions = [
     {
       group: "復原與重做",
       label: "復原",
       Icon: Undo2,
-      enabled: state?.undo,
+      enabled: Boolean(state?.undo),
       run: () =>
         editor
           ?.chain()
@@ -595,7 +548,7 @@ export function RichTextEditor({
       group: "復原與重做",
       label: "重做",
       Icon: Redo2,
-      enabled: state?.redo,
+      enabled: Boolean(state?.redo),
       run: () =>
         editor
           ?.chain()
@@ -862,13 +815,13 @@ export function RichTextEditor({
       <Modal
         open={imageOpen}
         onClose={closeImage}
-        title={imageTarget?.existing ? "編輯圖片" : "插入圖片"}
+        title={editingImage ? "編輯圖片" : "插入圖片"}
         size="sm"
         contentClassName="max-h-[70dvh]"
         closeDisabled={imagePending}
       >
         <div className="space-y-5">
-          {!imageTarget?.existing ? (
+          {!editingImage ? (
             <div className="space-y-1.5">
               <label htmlFor={id + "-image-file"} className="block text-sm font-medium">
                 圖片<RequiredIndicator />
@@ -918,15 +871,13 @@ export function RichTextEditor({
                 accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                 disabled={imagePending}
                 aria-required="true"
-                aria-invalid={!!imageError && !imageFile}
+                aria-invalid={!!imageFile && !canRetryImage}
                 aria-describedby={id + "-image-file-help" + (imageError ? " " + id + "-image-error" : "")}
                 onClick={(event) => {
                   event.currentTarget.value = "";
                 }}
                 onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-                  setImageFile(file);
-                  setImageFileSource("picker");
+                  const file = event.target.files?.[0];
                   if (file) {
                     void uploadAndInsert(file, imageTarget?.position ?? editor?.state.selection.from ?? 0);
                   }
@@ -942,60 +893,63 @@ export function RichTextEditor({
                 JPEG、PNG、WebP，最大 4 MiB
               </p>
             </div>
-          ) : null}
-          <div className="space-y-1.5">
-            <label htmlFor={id + "-image-alt"} className="block text-sm font-medium">
-              圖片說明（替代文字）
-              {imageDecorative ? null : <RequiredIndicator />}
-            </label>
-            <Input
-              id={id + "-image-alt"}
-              value={imageAlt}
-              maxLength={300}
-              disabled={imagePending || imageDecorative}
-              aria-required={!imageDecorative}
-              aria-invalid={!!imageError && !imageDecorative && !imageAlt.trim()}
-              aria-describedby={id + "-image-alt-help" + (imageError ? " " + id + "-image-error" : "")}
-              placeholder="社員們一起遊玩桌遊"
-              onChange={(event) => {
-                setImageAlt(event.target.value);
-                setImageError("");
-              }}
-            />
-            <p id={id + "-image-alt-help"} className="text-xs leading-5 text-(--text-muted)">
-              描述圖片中的重要內容，供無法看見圖片的使用者理解。
-            </p>
-            <label className="flex min-h-11 items-center gap-2 pt-1 text-sm">
-              <input
-                type="checkbox"
-                checked={imageDecorative}
-                disabled={imagePending}
-                onChange={(event) => {
-                  const decorative = event.target.checked;
-                  setImageDecorative(decorative);
-                  if (decorative) setImageAlt("");
-                  setImageError("");
-                }}
-              />
-              此圖片僅為裝飾，不需要替代文字
-            </label>
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor={id + "-image-caption"} className="block text-sm font-medium">
-              圖片標題（選填）
-            </label>
-            <Input
-              id={id + "-image-caption"}
-              value={imageCaption}
-              maxLength={500}
-              disabled={imagePending}
-              placeholder="九月新生社課"
-              onChange={(event) => {
-                setImageCaption(event.target.value);
-                setImageError("");
-              }}
-            />
-          </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor={id + "-image-alt"} className="block text-sm font-medium">
+                  圖片說明（替代文字）
+                  {imageDecorative ? null : <RequiredIndicator />}
+                </label>
+                <Input
+                  id={id + "-image-alt"}
+                  value={imageAlt}
+                  maxLength={300}
+                  disabled={imagePending || imageDecorative}
+                  aria-required={!imageDecorative}
+                  aria-invalid={!!imageError && !imageDecorative && !imageAlt.trim()}
+                  aria-describedby={id + "-image-alt-help" + (imageError ? " " + id + "-image-error" : "")}
+                  placeholder="社員們一起遊玩桌遊"
+                  onChange={(event) => {
+                    setImageAlt(event.target.value);
+                    setImageError("");
+                  }}
+                />
+                <p id={id + "-image-alt-help"} className="text-xs leading-5 text-(--text-muted)">
+                  描述圖片中的重要內容，供無法看見圖片的使用者理解。
+                </p>
+                <label className="flex min-h-11 items-center gap-2 pt-1 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={imageDecorative}
+                    disabled={imagePending}
+                    onChange={(event) => {
+                      const decorative = event.target.checked;
+                      setImageDecorative(decorative);
+                      if (decorative) setImageAlt("");
+                      setImageError("");
+                    }}
+                  />
+                  此圖片僅為裝飾，不需要替代文字
+                </label>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor={id + "-image-caption"} className="block text-sm font-medium">
+                  圖片標題（選填）
+                </label>
+                <Input
+                  id={id + "-image-caption"}
+                  value={imageCaption}
+                  maxLength={500}
+                  disabled={imagePending}
+                  placeholder="九月新生社課"
+                  onChange={(event) => {
+                    setImageCaption(event.target.value);
+                    setImageError("");
+                  }}
+                />
+              </div>
+            </>
+          )}
           {imageError ? (
             <p id={id + "-image-error"} role="alert" className="text-sm text-(--status-danger)">{imageError}</p>
           ) : null}
@@ -1003,13 +957,17 @@ export function RichTextEditor({
             <Button size="sm" variant="outline" disabled={imagePending} onClick={closeImage}>
               取消
             </Button>
-            <Button size="sm" disabled={imagePending} onClick={applyImage}>
-              {imagePending
-                ? "上傳中…"
-                : imageTarget?.existing
-                  ? "儲存圖片設定"
-                  : "上傳並插入"}
-            </Button>
+            {editingImage ? (
+              <Button size="sm" onClick={applyImageSettings}>儲存圖片設定</Button>
+            ) : canRetryImage && imageFile && imageTarget ? (
+              <Button
+                size="sm"
+                isLoading={imagePending}
+                onClick={() => void uploadAndInsert(imageFile, imageTarget.position, imageFileSource)}
+              >
+                {imagePending ? "上傳中…" : "重試上傳"}
+              </Button>
+            ) : null}
           </div>
         </div>
       </Modal>

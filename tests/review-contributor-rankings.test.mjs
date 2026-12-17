@@ -81,8 +81,8 @@ test("contributor list reuses compact ranking rows, public avatar and aggregates
   ] }));
   assert.match(html, /aria-label="第 2 名"/);
   assert.match(html, /href="\/profile\/user-id"/);
-  assert.match(html, /aria-label="4 則評論"/);
-  assert.match(html, /累積獲得 7 個讚/);
+  assert.match(html, />4<\/strong><span>則評論<\/span>/);
+  assert.match(html, /<span class="sr-only">累積獲得 <\/span>7 個讚/);
   assert.match(html, /src="https:\/\/example\.test\/avatar\.png"/);
   assert.match(html, /href="\/profile\/second-user"/);
   assert.match(html, /size-10/);

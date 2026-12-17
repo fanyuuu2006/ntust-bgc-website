@@ -147,7 +147,7 @@ test("borrowing UI shares current-page selection and preserves single-record act
   assert.match(source, /eligibleBorrowings\.map/);
   assert.match(source, /indeterminate=\{partiallySelected\}/);
   assert.match(source, /mobileBulkMode/);
-  assert.match(source, /!mobileBulkMode \?/);
+  assert.match(source, /<AdminCardSelectionActions[\s\S]*active=\{mobileBulkMode\}/);
   assert.match(source, /\/api\/admin\/borrowings\/batch/);
   assert.match(source, /expected_board_game_status: borrowing\.board_game\.status/);
   assert.match(source, /<BorrowingActions/);

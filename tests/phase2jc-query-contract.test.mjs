@@ -196,14 +196,36 @@ test("pagination rejects fractional, repeated-invalid, and excessive values safe
   const queryParams = await loadCommonJsModule("src/libs/query-params.ts");
   const { parsePage, parsePageSize } = await loadCommonJsModule(
     "src/utils/pagination.tsx",
-    { "@/libs/query-params": queryParams, "@/libs/rich-content/description": load("src/libs/rich-content/description.ts") },
+    { "@/libs/query-params": queryParams, "@/utils/url": load("src/utils/url.tsx") },
   );
 
   assert.equal(parsePage(["3", "9"]), 3);
   assert.equal(parsePage("1.5"), 1);
+  assert.equal(parsePage("9007199254740992"), 1);
   assert.equal(parsePage("-2"), 1);
   assert.equal(parsePageSize("1.5", 20, 100), 20);
   assert.equal(parsePageSize("999", 20, 100), 100);
+});
+
+test("a stale range recovers only the exact total and propagates genuine query errors", async () => {
+  const { readCountedRange } = load("src/repositories/shared/postgrest.ts");
+  const ranges = [];
+  const result = await readCountedRange({
+    range: async (from, to) => {
+      ranges.push([from, to]);
+      return from > 0
+        ? { error: { code: "PGRST103" }, count: null, data: null }
+        : { error: null, count: 11, data: [{ id: "record" }] };
+    },
+  }, 20, 29);
+  assert.deepEqual(ranges, [[20, 29], [0, 0]]);
+  assert.deepEqual(result, { error: null, count: 11, data: null });
+
+  const denied = { error: { code: "42501" }, count: null, data: null };
+  let calls = 0;
+  const unauthorized = await readCountedRange({ range: async () => { calls += 1; return denied; } }, 20, 29);
+  assert.equal(unauthorized, denied);
+  assert.equal(calls, 1);
 });
 
 test("manual list routes normalize raw scalar search params before use", async () => {
@@ -215,7 +237,6 @@ test("manual list routes normalize raw scalar search params before use", async (
     "src/app/(admin)/admin/academic-years/page.tsx",
     "src/app/(admin)/admin/announcements/page.tsx",
     "src/app/(admin)/admin/events/page.tsx",
-    "src/app/(admin)/admin/events/[id]/page.tsx",
     "src/app/(admin)/admin/officers/page.tsx",
     "src/app/(admin)/admin/board-games/categories/page.tsx",
     "src/app/(admin)/admin/board-games/locations/page.tsx",

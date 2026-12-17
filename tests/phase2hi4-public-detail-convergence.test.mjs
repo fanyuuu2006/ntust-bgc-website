@@ -20,7 +20,7 @@ test("public detail routes share page-top and back-navigation grammar", async ()
   }
 
   assert.match(announcement, /<Breadcrumbs[\s\S]*href: "\/announcements"/);
-  assert.match(boardGame, /<Breadcrumbs[\s\S]*href: returnTo/);
+  assert.match(boardGame, /<Breadcrumbs[\s\S]*href: BOARD_GAME_LIST_PATH/);
 });
 
 test("announcement detail remains a compact readable server-rendered article", async () => {
@@ -45,13 +45,15 @@ test("announcement detail remains a compact readable server-rendered article", a
   );
 });
 
-test("board-game identity uses explicit metadata and decision groups", async () => {
+test("board-game identity shares the media layout with and without artwork", async () => {
   const detail = await readSource(
     "src/app/(public)/board-games/[id]/page.tsx",
   );
 
-  assert.match(detail, /className="mt-5 grid min-w-0 gap-5 lg:grid-cols-2/);
-  assert.doesNotMatch(detail, /className="min-w-0 space-y-4"/);
+  assert.match(
+    detail,
+    /<div className="mt-5 grid [^"]*lg:grid-cols-2[^"]*">\s*<div\s+className=\{cn\(\s*"[^"]*aspect-4\/3[^"]*"[\s\S]*?\)\}\s*>\s*<BoardGameImage\s+boardGame=\{boardGame\}/,
+  );
   assert.match(detail, /<dl className="mt-5 [^"]*grid/);
   assert.match(
     detail,

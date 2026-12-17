@@ -27,17 +27,17 @@ function toDisplayItem(review: PublicReviewRankingItem, compact: boolean): Ranki
         </span>
         <span className="flex min-w-0 items-center gap-2">
           <span className="inline-flex shrink-0 items-center gap-1">
-          <RatingStars rating={review.rating} label={`${review.rating} 分`} size="xs" />
-          <span className="tabular-nums">{review.rating}.0</span>
-        </span>
+            <RatingStars rating={review.rating} label={`${review.rating} 分`} size="xs" />
+            <span aria-hidden="true" className="tabular-nums">{review.rating}.0</span>
           </span>
           <time dateTime={review.createdAt} className="truncate">{formatDateTime(review.createdAt)}</time>
+        </span>
       </span>
     ),
     primaryMetric: (
-      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-(--text-primary)" aria-label={`${review.likeCount} 個讚`}>
+      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-(--text-primary)">
         <Heart aria-hidden="true" className="size-4 text-(--interactive-primary)" />
-        <strong className="tabular-nums">{review.likeCount}</strong>
+        <strong className="tabular-nums">{review.likeCount}<span className="sr-only"> 個讚</span></strong>
       </span>
     ),
     primaryMetricOnMobileSide: true,

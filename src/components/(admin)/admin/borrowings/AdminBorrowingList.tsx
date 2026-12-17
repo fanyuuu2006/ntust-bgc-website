@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AdminBoardGameLink } from "@/components/(admin)/admin/AdminBoardGameLink";
 import { AdminBulkActionBar } from "@/components/(admin)/admin/AdminBulkActionBar";
 import { AdminListSection } from "@/components/(admin)/admin/AdminListSection";
-import { AdminMobileBulkModeButton } from "@/components/(admin)/admin/AdminMobileBulkModeButton";
+import { AdminCardSelectionActions } from "@/components/(admin)/admin/AdminCardSelectionActions";
 import { AdminSelectionCheckbox } from "@/components/(admin)/admin/AdminSelectionCheckbox";
 import { AdminUserLink } from "@/components/(admin)/admin/users/AdminUserLink";
 import {
@@ -50,9 +50,17 @@ const BASE_PATH = "/admin/board-games/borrowings";
 export function AdminBorrowingList({
   borrowings,
   hasQuery,
+  summary,
+  borrowingListHref,
+  userListReturnTo,
+  clearHref = BASE_PATH,
 }: {
   borrowings: BoardGameBorrowingForAdmin[];
   hasQuery: boolean;
+  summary?: React.ReactNode;
+  borrowingListHref?: string;
+  userListReturnTo?: string;
+  clearHref?: string;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<{
@@ -218,20 +226,34 @@ export function AdminBorrowingList({
       <FormFeedback success={success} />
 
       {eligibleBorrowings.length > 0 ? (
-        <AdminMobileBulkModeButton active={mobileBulkMode} disabled={isMutating} selectedCount={selectedCount} selectionControl={<div className="flex items-center gap-1 text-sm"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面所有可批次操作的借用紀錄" />全選本頁</div>} onChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }} />
-      ) : null}
-
-      {selectedCount > 0 ? (
-        <AdminBulkActionBar selectedCount={selectedCount} disabled={isMutating} onClear={clearSelection} selectionControl={<AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面所有可批次操作的借用紀錄" />} notice={selectedStatuses.size > 1 ? "請選取相同狀態的借用紀錄。" : undefined} mobilePresentation="panel" mobileActionLabel="批次操作" mobileActions={<BulkActionButtons status={selectedStatus} disabled={isMutating} onAction={openBulkAction} />}>
+        <AdminBulkActionBar
+          summary={summary}
+          mobileMode={mobileBulkMode}
+          onMobileModeChange={(active) => { setMobileBulkMode(active); if (!active) clearSelection(); }}
+          selectPage={<div className="flex items-center gap-1 text-xs whitespace-nowrap"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating} onCheckedChange={setCurrentPageSelected} label="選取目前頁面所有可批次操作的借用紀錄" />全選本頁</div>}
+          selectedCount={selectedCount}
+          disabled={isMutating}
+          onClear={() => { clearSelection(); setMobileBulkMode(false); }}
+          selectionControl={<AdminSelectionCheckbox
+          checked={allSelected}
+          indeterminate={partiallySelected}
+          disabled={isMutating}
+          onCheckedChange={setCurrentPageSelected} label="選取目前頁面所有可批次操作的借用紀錄" />}
+          notice={selectedStatuses.size > 1 ? "請選取相同狀態的借用紀錄。" : undefined}
+          mobileActions={<BulkActionButtons
+          status={selectedStatus}
+          disabled={isMutating}
+          onAction={openBulkAction} />}
+        >
           <BulkActionButtons status={selectedStatus} disabled={isMutating} onAction={openBulkAction} />
         </AdminBulkActionBar>
-      ) : null}
+      ) : summary}
 
       {borrowings.length === 0 && hasQuery ? (
         <QueryEmptyState
           title="沒有符合條件的借用紀錄"
           description="調整搜尋或篩選條件後再試試看。"
-          clearHref={BASE_PATH}
+          clearHref={clearHref}
         />
       ) : borrowings.length === 0 ? (
         <EmptyState
@@ -239,8 +261,8 @@ export function AdminBorrowingList({
         />
       ) : (
         <>
-          <AdminListSection className="hidden lg:block">
-            <Table className="min-w-190">
+          <AdminListSection scrollLabel="桌遊借用紀錄資料表捲動區" className="hidden lg:block">
+            <Table aria-label="桌遊借用紀錄" className="min-w-190">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12"><AdminSelectionCheckbox checked={allSelected} indeterminate={partiallySelected} disabled={isMutating || eligibleBorrowings.length === 0} onCheckedChange={setCurrentPageSelected} label="選取目前頁面所有可批次操作的借用紀錄" /></TableHead>
@@ -256,10 +278,10 @@ export function AdminBorrowingList({
                   <TableRow key={borrowing.id}>
                     <TableCell><AdminSelectionCheckbox checked={selectedIds.has(borrowing.id)} disabled={isMutating || !["pending", "approved", "borrowed"].includes(borrowing.status)} onCheckedChange={(checked) => setItemSelected(borrowing.id, checked)} label={`選取 ${borrowing.board_game.name} 的借用紀錄`} /></TableCell>
                     <TableCell className="min-w-56 max-w-80">
-                      <BoardGameSummary borrowing={borrowing} />
+                      <BoardGameSummary borrowing={borrowing} borrowingListHref={borrowingListHref} />
                     </TableCell>
                     <TableCell className="min-w-56">
-                      <BorrowerSummary borrowing={borrowing} />
+                      <BorrowerSummary borrowing={borrowing} returnTo={userListReturnTo} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <BorrowingStatusBadge status={borrowing.status} />
@@ -282,13 +304,14 @@ export function AdminBorrowingList({
           <div className="grid min-w-0 max-w-full gap-2.5 lg:hidden">
             {borrowings.map((borrowing) => (
               <Card
-                key={borrowing.id}
+                key={borrowing.id} selected={mobileBulkMode && selectedIds.has(borrowing.id)}
                 className="w-full min-w-0 max-w-full space-y-2.5 p-3 sm:p-4"
               >
-                {mobileBulkMode ? <div className="flex justify-end"><AdminSelectionCheckbox checked={selectedIds.has(borrowing.id)} disabled={isMutating || !["pending", "approved", "borrowed"].includes(borrowing.status)} onCheckedChange={(checked) => setItemSelected(borrowing.id, checked)} label={`選取 ${borrowing.board_game.name} 的借用紀錄`} /></div> : null}
+
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <BoardGameSummary
                     borrowing={borrowing}
+                    borrowingListHref={borrowingListHref}
                     titleClassName="wrap-anywhere"
                   />
                   <BorrowingStatusBadge
@@ -297,10 +320,15 @@ export function AdminBorrowingList({
                   />
                 </div>
                 <div className="border-t border-(--border-muted) pt-3">
-                  <BorrowerSummary borrowing={borrowing} />
+                  <BorrowerSummary borrowing={borrowing} returnTo={userListReturnTo} />
                 </div>
                 <MobileBorrowingMetadata borrowing={borrowing} />
-                {!mobileBulkMode ? <div className="border-t border-(--border-muted) pt-3"><BorrowingActions borrowing={borrowing} onAction={choose} /></div> : null}
+                <AdminCardSelectionActions
+                  active={mobileBulkMode}
+                  checkbox={<AdminSelectionCheckbox showLabel checked={selectedIds.has(borrowing.id)} disabled={isMutating || !["pending", "approved", "borrowed"].includes(borrowing.status)} onCheckedChange={(checked) => setItemSelected(borrowing.id, checked)} label={`選取 ${borrowing.board_game.name} 的借用紀錄`} />}
+                >
+                  <BorrowingActions borrowing={borrowing} onAction={choose} />
+                </AdminCardSelectionActions>
               </Card>
             ))}
           </div>
@@ -437,15 +465,18 @@ function BorrowingActions({
 
 function BoardGameSummary({
   borrowing,
+  borrowingListHref,
   titleClassName = "wrap-anywhere",
 }: {
   borrowing: BoardGameBorrowingForAdmin;
+  borrowingListHref?: string;
   titleClassName?: string;
 }) {
   return (
     <div className="min-w-0">
       <AdminBoardGameLink
         boardGameId={borrowing.board_game.id}
+        borrowingListHref={borrowingListHref}
         className={`${titleClassName} font-medium text-(--interactive-primary) hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--primary)`}
       >
         {borrowing.board_game.name}
@@ -460,13 +491,16 @@ function BoardGameSummary({
 
 function BorrowerSummary({
   borrowing,
+  returnTo,
 }: {
   borrowing: BoardGameBorrowingForAdmin;
+  returnTo?: string;
 }) {
   return (
     <div className="min-w-0">
       <AdminUserLink
         userId={borrowing.user.id}
+        returnTo={returnTo}
         identity={{
           ...borrowing.user,
           real_name: borrowing.user_profile?.real_name ?? null,

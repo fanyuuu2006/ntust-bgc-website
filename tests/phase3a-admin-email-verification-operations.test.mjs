@@ -99,9 +99,11 @@ function createUsersQueryRecorder() {
 }
 
 async function loadUsersRepository(supabase) {
+  const postgrest = await loadCommonJsModule("src/repositories/shared/postgrest.ts");
   return loadCommonJsModule("src/repositories/users.repository.ts", {
     "server-only": {},
     "@/libs/supabase/server": { supabase },
+    "@/repositories/shared/postgrest": postgrest,
     "./shared/errors": {
       throwRepositoryError: (_context, error) => {
         throw error;

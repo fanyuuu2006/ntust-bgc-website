@@ -26,7 +26,7 @@ export function SiteSettingsShell({ children }: { children: React.ReactNode }) {
       <Breadcrumbs items={breadcrumbItems} className="mb-4" />
       <div className={isIndex ? "min-w-0" : "grid min-w-0 gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:items-start"}>
         <SiteSettingsNavigation />
-        <main className="min-w-0">{children}</main>
+        <div className="min-w-0">{children}</div>
       </div>
     </>
   );

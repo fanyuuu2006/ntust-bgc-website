@@ -30,56 +30,47 @@ export function Pagination({
   className,
   ...rest
 }: PaginationProps) {
-  if (total === 0) return null;
+  const canChangePageSize = showPageSize && pageSizeOptions.some(size => size !== pageSize && (size < total || total > pageSize));
+  if (total === 0 || (!canChangePageSize && totalPages <= 1)) return null;
+  const canJump = totalPages > 5;
+  const useFullRow = canChangePageSize || canJump;
 
   return (
     <nav
       aria-label="分頁"
-      className={cn(
-        "min-w-0 space-y-3 rounded-2xl",
-        className,
-      )}
+      className={cn("@container/pager min-w-0", className)}
       {...rest}
     >
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        {showPageSize ? (
-          <PaginationPageSizeSelect
+      <div className="grid min-w-0 items-start gap-y-2 @min-[34rem]/pager:flex @min-[34rem]/pager:justify-between @min-[34rem]/pager:gap-x-4">
+        {useFullRow ? (
+          <div className={cn("flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 @min-[34rem]/pager:justify-start", canChangePageSize ? "justify-between" : "justify-center")}>
+            {canChangePageSize ? <PaginationPageSizeSelect
+              pageSize={pageSize}
+              pageKey={pageKey}
+              options={pageSizeOptions}
+              basePath={basePath}
+              query={query}
+            /> : null}
+            {canJump ? <PaginationPageSelect
+              page={page}
+              pageSize={pageSize}
+              totalPages={totalPages}
+              basePath={basePath}
+              query={query}
+              pageKey={pageKey}
+            /> : null}
+          </div>
+        ) : null}
+        {totalPages > 1 && (
+          <PaginationNavLinks
+            page={page}
             pageSize={pageSize}
-            options={pageSizeOptions}
+            totalPages={totalPages}
             basePath={basePath}
             query={query}
+            pageKey={pageKey}
+            className={useFullRow ? "w-full @min-[34rem]/pager:ms-auto @min-[34rem]/pager:w-auto" : "justify-self-center"}
           />
-        ) : null}
-
-        {totalPages > 1 && (
-          <div className="flex min-w-0 items-center justify-between gap-2 sm:ml-auto sm:justify-end">
-            <PaginationNavLinks
-              page={page}
-              pageSize={pageSize}
-              totalPages={totalPages}
-              basePath={basePath}
-              query={query}
-              direction="previous"
-              pageKey={pageKey}
-            />
-            <PaginationPageSelect
-              page={page}
-              pageSize={pageSize}
-              totalPages={totalPages}
-              basePath={basePath}
-              query={query}
-              pageKey={pageKey}
-            />
-            <PaginationNavLinks
-              page={page}
-              pageSize={pageSize}
-              totalPages={totalPages}
-              basePath={basePath}
-              query={query}
-              direction="next"
-              pageKey={pageKey}
-            />
-          </div>
         )}
       </div>
     </nav>
