@@ -16,6 +16,7 @@ const toneTokens: Record<BadgeTone, string> = {
 
 export function Badge({ tone = "neutral", className, style, ...props }: BadgeProps) {
   const token = toneTokens[tone];
+  const isNeutral = tone === "neutral";
 
   return (
     <span
@@ -24,9 +25,11 @@ export function Badge({ tone = "neutral", className, style, ...props }: BadgePro
         className,
       )}
       style={{
-        backgroundColor: `color-mix(in oklab, ${token} 14%, var(--surface-default))`,
-        borderColor: `color-mix(in oklab, ${token} 34%, var(--border-default))`,
-        color: "var(--text-primary)",
+        backgroundColor: `color-mix(in oklab, ${token} ${isNeutral ? 18 : 23}%, var(--surface-default))`,
+        borderColor: `color-mix(in oklab, ${token} ${isNeutral ? 44 : 56}%, var(--border-default))`,
+        color: isNeutral
+          ? "var(--text-primary)"
+          : `color-mix(in oklab, ${token} 38%, var(--text-primary))`,
         ...style,
       }}
       {...props}
