@@ -25,9 +25,9 @@ const categoryPresentation: Record<
     tone: "info",
     style: {
       backgroundColor:
-        "color-mix(in oklab, var(--primary) 7%, var(--surface-default))",
+        "color-mix(in oklab, var(--primary) 11%, var(--surface-default))",
       borderColor:
-        "color-mix(in oklab, var(--primary) 24%, var(--border-default))",
+        "color-mix(in oklab, var(--primary) 36%, var(--border-default))",
       color: "var(--interactive-primary)",
     },
   },
@@ -83,7 +83,7 @@ export function ProfileIdentityBadges({ badges }: ProfileIdentityBadgesProps) {
           aria-expanded={isExpanded}
           aria-controls={disclosureId}
           onClick={() => setIsExpanded((expanded) => !expanded)}
-          className="min-h-7 rounded-full border-(--border-muted) bg-(--surface-default) px-2.5 text-xs hover:bg-(--surface-subtle)"
+          className="min-h-7 rounded-full border-(--border-default) bg-(--surface-default) px-2.5 text-xs hover:border-(--border-strong) hover:bg-(--surface-subtle)"
         >
           {isExpanded ? "收合" : `+${hiddenBadges.length}`}
         </Button>

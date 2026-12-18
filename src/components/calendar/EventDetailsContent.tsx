@@ -1,5 +1,6 @@
 import { Calendar, Clock3 } from "lucide-react";
 import { RichTextRenderer } from "@/components/RichTextRenderer";
+import { Badge } from "@/components/ui/Badge";
 import { formatPocDateInput, formatPocSelectedDate, formatPocTimeRange, type PocCalendarEvent } from "./calendar-utils";
 import { isCalendarColor } from "@/utils/calendar-color";
 
@@ -14,8 +15,8 @@ export function EventDetailsContent({ event, datePlaceholder = false }: { event:
     <div className="event-calendar-event-details-header">
       <span className={`event-calendar-modal-color ${colorClass}`} style={isCalendarColor(event.calendarColor) ? { "--event-color": event.calendarColor } as React.CSSProperties : undefined} aria-hidden="true" />
       <h3 className="event-calendar-event-details-title">{event.title}</h3>
-      {event.publicationStatus === "draft" ? <span className="event-calendar-event-details-status">草稿</span> : null}
-      {event.cancelled ? <span className="event-calendar-event-details-status">已取消</span> : null}
+      {event.publicationStatus === "draft" ? <Badge tone="warning" className="calendar-status-badge">草稿</Badge> : null}
+      {event.cancelled ? <Badge tone="danger" className="calendar-status-badge">已取消</Badge> : null}
     </div>
     <dl className="event-calendar-event-details-meta">
       <div>

@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/Modal";
 import { CalendarSurface } from "@/components/calendar/CalendarSurface";
@@ -65,10 +66,10 @@ function PocEventCard({
       <span className="event-calendar-event-card-main">
         <span className="event-calendar-event-card-title-row">
           <strong className="event-calendar-event-card-title">{event.title}</strong>
-          {event.cancelled ? (
-            <span className="event-calendar-event-card-status">已取消</span>
-          ) : event.publicationStatus === "draft" ? (
-            <span className="event-calendar-event-card-status">草稿</span>
+          {event.cancelled || event.publicationStatus === "draft" ? (
+            <Badge tone={event.cancelled ? "danger" : "warning"} className="calendar-status-badge">
+              {event.cancelled ? "已取消" : "草稿"}
+            </Badge>
           ) : null}
         </span>
       </span>
